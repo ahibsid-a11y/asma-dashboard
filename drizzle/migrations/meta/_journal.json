@@ -29,6 +29,13 @@
       "when": 1796356136191,
       "tag": "0003_tighten_permissive_rls_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796614286357,
+      "tag": "0004_create_report_attendance_summaries",
+      "breakpoints": true
     }
   ]
 }

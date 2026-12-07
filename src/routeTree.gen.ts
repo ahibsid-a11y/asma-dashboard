@@ -23,6 +23,7 @@ import { Route as AuthenticatedInputNilaiTahfizRouteImport } from './routes/_aut
 import { Route as AuthenticatedJadwalPelajaranRouteImport } from './routes/_authenticated/jadwal-pelajaran'
 import { Route as AuthenticatedKalenderRouteImport } from './routes/_authenticated/kalender'
 import { Route as AuthenticatedKegiatanEkskulRouteImport } from './routes/_authenticated/kegiatan-ekskul'
+import { Route as AuthenticatedKehadiranRaporRouteImport } from './routes/_authenticated/kehadiran-rapor'
 import { Route as AuthenticatedMaktabahRouteImport } from './routes/_authenticated/maktabah'
 import { Route as AuthenticatedManajemenAsramaRouteImport } from './routes/_authenticated/manajemen-asrama'
 import { Route as AuthenticatedManajemenEkskulRouteImport } from './routes/_authenticated/manajemen-ekskul'
@@ -122,6 +123,12 @@ const AuthenticatedKegiatanEkskulRoute =
   AuthenticatedKegiatanEkskulRouteImport.update({
     id: '/kegiatan-ekskul',
     path: '/kegiatan-ekskul',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedKehadiranRaporRoute =
+  AuthenticatedKehadiranRaporRouteImport.update({
+    id: '/kehadiran-rapor',
+    path: '/kehadiran-rapor',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMaktabahRoute = AuthenticatedMaktabahRouteImport.update({
@@ -285,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/jadwal-pelajaran': typeof AuthenticatedJadwalPelajaranRoute
   '/kalender': typeof AuthenticatedKalenderRoute
   '/kegiatan-ekskul': typeof AuthenticatedKegiatanEkskulRoute
+  '/kehadiran-rapor': typeof AuthenticatedKehadiranRaporRoute
   '/maktabah': typeof AuthenticatedMaktabahRoute
   '/manajemen-asrama': typeof AuthenticatedManajemenAsramaRoute
   '/manajemen-ekskul': typeof AuthenticatedManajemenEkskulRoute
@@ -325,6 +333,7 @@ export interface FileRoutesByTo {
   '/jadwal-pelajaran': typeof AuthenticatedJadwalPelajaranRoute
   '/kalender': typeof AuthenticatedKalenderRoute
   '/kegiatan-ekskul': typeof AuthenticatedKegiatanEkskulRoute
+  '/kehadiran-rapor': typeof AuthenticatedKehadiranRaporRoute
   '/maktabah': typeof AuthenticatedMaktabahRoute
   '/manajemen-asrama': typeof AuthenticatedManajemenAsramaRoute
   '/manajemen-ekskul': typeof AuthenticatedManajemenEkskulRoute
@@ -367,6 +376,7 @@ export interface FileRoutesById {
   '/_authenticated/jadwal-pelajaran': typeof AuthenticatedJadwalPelajaranRoute
   '/_authenticated/kalender': typeof AuthenticatedKalenderRoute
   '/_authenticated/kegiatan-ekskul': typeof AuthenticatedKegiatanEkskulRoute
+  '/_authenticated/kehadiran-rapor': typeof AuthenticatedKehadiranRaporRoute
   '/_authenticated/maktabah': typeof AuthenticatedMaktabahRoute
   '/_authenticated/manajemen-asrama': typeof AuthenticatedManajemenAsramaRoute
   '/_authenticated/manajemen-ekskul': typeof AuthenticatedManajemenEkskulRoute
@@ -409,6 +419,7 @@ export interface FileRouteTypes {
     | '/jadwal-pelajaran'
     | '/kalender'
     | '/kegiatan-ekskul'
+    | '/kehadiran-rapor'
     | '/maktabah'
     | '/manajemen-asrama'
     | '/manajemen-ekskul'
@@ -449,6 +460,7 @@ export interface FileRouteTypes {
     | '/jadwal-pelajaran'
     | '/kalender'
     | '/kegiatan-ekskul'
+    | '/kehadiran-rapor'
     | '/maktabah'
     | '/manajemen-asrama'
     | '/manajemen-ekskul'
@@ -490,6 +502,7 @@ export interface FileRouteTypes {
     | '/_authenticated/jadwal-pelajaran'
     | '/_authenticated/kalender'
     | '/_authenticated/kegiatan-ekskul'
+    | '/_authenticated/kehadiran-rapor'
     | '/_authenticated/maktabah'
     | '/_authenticated/manajemen-asrama'
     | '/_authenticated/manajemen-ekskul'
@@ -620,6 +633,13 @@ declare module '@tanstack/react-router' {
       path: '/kegiatan-ekskul'
       fullPath: '/kegiatan-ekskul'
       preLoaderRoute: typeof AuthenticatedKegiatanEkskulRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/kehadiran-rapor': {
+      id: '/_authenticated/kehadiran-rapor'
+      path: '/kehadiran-rapor'
+      fullPath: '/kehadiran-rapor'
+      preLoaderRoute: typeof AuthenticatedKehadiranRaporRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/maktabah': {
@@ -813,6 +833,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedJadwalPelajaranRoute: typeof AuthenticatedJadwalPelajaranRoute
   AuthenticatedKalenderRoute: typeof AuthenticatedKalenderRoute
   AuthenticatedKegiatanEkskulRoute: typeof AuthenticatedKegiatanEkskulRoute
+  AuthenticatedKehadiranRaporRoute: typeof AuthenticatedKehadiranRaporRoute
   AuthenticatedMaktabahRoute: typeof AuthenticatedMaktabahRoute
   AuthenticatedManajemenAsramaRoute: typeof AuthenticatedManajemenAsramaRoute
   AuthenticatedManajemenEkskulRoute: typeof AuthenticatedManajemenEkskulRoute
@@ -853,6 +874,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedJadwalPelajaranRoute: AuthenticatedJadwalPelajaranRoute,
   AuthenticatedKalenderRoute: AuthenticatedKalenderRoute,
   AuthenticatedKegiatanEkskulRoute: AuthenticatedKegiatanEkskulRoute,
+  AuthenticatedKehadiranRaporRoute: AuthenticatedKehadiranRaporRoute,
   AuthenticatedMaktabahRoute: AuthenticatedMaktabahRoute,
   AuthenticatedManajemenAsramaRoute: AuthenticatedManajemenAsramaRoute,
   AuthenticatedManajemenEkskulRoute: AuthenticatedManajemenEkskulRoute,

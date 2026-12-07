@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
 import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
+import { formatReportAttendanceValue, type ReportAttendanceCounts } from "@/lib/report-attendance";
 import foundationLogo from "@/assets/yayasan-alhanif.png.asset.json";
 import {
   getReportCardPondok,
@@ -437,7 +438,7 @@ function BiodataGrid({ student, semester, academicYear }: { student: any; semest
 // Shared: Attendance table
 // ──────────────────────────────────────────────────────────────
 
-function AttendanceTable({ attendance }: { attendance: { sakit: number; izin: number; alpa: number } }) {
+function AttendanceTable({ attendance }: { attendance: ReportAttendanceCounts }) {
   return (
     <div className="border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden print-section print-avoid-break">
       <div className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 px-3 py-1.5 font-bold uppercase border-b border-slate-300 dark:border-slate-700 print:border-black text-center text-xs">
@@ -446,15 +447,15 @@ function AttendanceTable({ attendance }: { attendance: { sakit: number; izin: nu
       <div className="p-3 space-y-1.5 text-xs">
         <div className="flex justify-between">
           <span>Sakit</span>
-          <span className="font-semibold">{attendance.sakit} hari</span>
+          <span className="font-semibold">{formatReportAttendanceValue(attendance.sakit)}</span>
         </div>
         <div className="flex justify-between">
           <span>Izin</span>
-          <span className="font-semibold">{attendance.izin} hari</span>
+          <span className="font-semibold">{formatReportAttendanceValue(attendance.izin)}</span>
         </div>
         <div className="flex justify-between">
           <span>Tanpa Keterangan</span>
-          <span className="font-semibold">{attendance.alpa} hari</span>
+          <span className="font-semibold">{formatReportAttendanceValue(attendance.alpa)}</span>
         </div>
       </div>
     </div>

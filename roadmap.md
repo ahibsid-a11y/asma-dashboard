@@ -14,6 +14,8 @@
 - [ ] Verifikasi langsung memakai akun siswa — terhalang izin sesi siswa yang ditolak; halaman dan pergantian semester sudah diuji dengan sesi admin.
 - [x] Rekap Ekskul: tambah/hapus peserta per program (pilih santri + bulan untuk ekskul bulanan) tanpa mengubah data lama; dialog peserta otomatis segar setelah simpan; diuji admin — 118 opsi santri termuat.
 - [x] Input Nilai: ekspor lembar nilai ke Excel (santri + kolom TP + STS/SAS terisi) dan impor kembali dengan pratinjau; hanya sel terisi yang menimpa, nilai lama yang tidak disentuh tetap; 5 tes lulus; diuji admin — unduh nilai-Bahasa-Indonesia-Kelas-7A-smt1.xlsx dan pratinjau impor 19 baris valid.
+# Kehadiran rapor
+- [ ] Tambahkan rekap manual Sakit/Izin/Alfa per murid, kelas, tahun ajaran, dan semester; wali kelas mengisi kelasnya, pimpinan/admin semua kelas, autosave, dan rapor memakai rekap manual tanpa mengubah presensi digital.
 # Penyesuaian rapor Dinas/Pondok
 - [x] Sesuaikan judul, tahun ajaran, kolom, Kokurikuler, logo kiri Pondok dan panduan cetak tanpa header/footer.
 - [x] Tampilkan tertinggi/terendah dari isi TP; bila belum dinilai tampilkan keterangan belum tersedia; pertahankan tanggal tanda tangan dan semua data.

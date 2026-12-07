@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { selectAssignedSubjects, selectDinasReportSubjects } from "./grades-subjects";
 import { resolveReportSignatures } from "./report-signatures";
+import { officialReportAttendance } from "./report-attendance";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMemberAdmin } from "@/lib/roles";
@@ -1183,42 +1184,16 @@ export const getMyGrades = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function resolveAttendance(supabaseAdmin: any, studentId: string, semester: string, academicYear: string) {
-  let sakit = 0;
-  let izin = 0;
-  let alpa = 0;
+  const { data, error } = await (supabaseAdmin as any)
+    .from("report_attendance_summaries")
+    .select("sakit,izin,alpa")
+    .eq("student_id", studentId)
+    .eq("semester", semester)
+    .eq("academic_year", academicYear)
+    .maybeSingle();
 
-  try {
-    // Determine date range based on semester and academic year
-    const [startYear] = academicYear.split("/").map(Number);
-    let dateFrom: string;
-    let dateTo: string;
-
-    if (semester === "1") {
-      dateFrom = `${startYear}-07-01`;
-      dateTo = `${startYear}-12-31`;
-    } else {
-      dateFrom = `${(startYear || 0) + 1}-01-01`;
-      dateTo = `${(startYear || 0) + 1}-06-30`;
-    }
-
-    const { data: att } = await (supabaseAdmin as any)
-      .from("attendance_records")
-      .select("status")
-      .eq("user_id", studentId)
-      .gte("attendance_date", dateFrom)
-      .lte("attendance_date", dateTo);
-
-    for (const a of att ?? []) {
-      const s = (a.status || "").toLowerCase();
-      if (s === "sakit") sakit++;
-      else if (s === "izin") izin++;
-      else if (s === "alfa" || s === "alpha" || s === "alpa") alpa++;
-    }
-  } catch {
-    // ignore
-  }
-
-  return { sakit, izin, alpa };
+  if (error) throw new Error("Rekap kehadiran rapor belum dapat dimuat. Silakan coba kembali.");
+  return officialReportAttendance(data);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

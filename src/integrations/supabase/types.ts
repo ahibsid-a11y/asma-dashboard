@@ -1386,6 +1386,64 @@ export type Database = {
         }
         Relationships: []
       }
+      report_attendance_summaries: {
+        Row: {
+          academic_year: string
+          alpa: number | null
+          class_name: string
+          created_at: string
+          id: string
+          izin: number | null
+          sakit: number | null
+          semester: string
+          student_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: string
+          alpa?: number | null
+          class_name: string
+          created_at?: string
+          id?: string
+          izin?: number | null
+          sakit?: number | null
+          semester: string
+          student_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          academic_year?: string
+          alpa?: number | null
+          class_name?: string
+          created_at?: string
+          id?: string
+          izin?: number | null
+          sakit?: number | null
+          semester?: string
+          student_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_attendance_summaries_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_attendance_summaries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_permits: {
         Row: {
           actual_checkin_at: string | null
@@ -2215,6 +2273,14 @@ export type Database = {
       }
       can_manage_attendance: {
         Args: { _actor: string; _target: string }
+        Returns: boolean
+      }
+      can_manage_report_attendance: {
+        Args: { _actor: string; _class_name: string }
+        Returns: boolean
+      }
+      can_write_report_attendance: {
+        Args: { _actor: string; _class_name: string; _student_id: string }
         Returns: boolean
       }
       current_account_type: {

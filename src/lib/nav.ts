@@ -42,6 +42,7 @@ export type NavKey =
   | "rekap-tahfiz"
   | "scan-presensi"
   | "presensi-insidental"
+  | "kehadiran-rapor"
   | "pengaturan-sesi"
   | "absensi-diri"
   | "input-mutabaah"
@@ -190,6 +191,13 @@ export const NAV_ITEMS: Record<NavKey, NavItem> = {
     to: "/presensi-insidental",
     label: "Presensi Insidental",
     icon: CalendarPlus,
+    category: "presensi",
+  },
+  "kehadiran-rapor": {
+    key: "kehadiran-rapor",
+    to: "/kehadiran-rapor",
+    label: "Kehadiran Rapor",
+    icon: ClipboardCheck,
     category: "presensi",
   },
   "pengaturan-sesi": {
@@ -616,6 +624,9 @@ export function navItemsFor(
   }
   keySet.add("dashboard");
   keySet.add("profil");
+  if (roles.some((role) => ["super_admin", "mudir", "kepala_sekolah", "wali_kelas"].includes(role))) {
+    keySet.add("kehadiran-rapor");
+  }
 
   return Array.from(keySet)
     .filter((k) => NAV_ITEMS[k] !== undefined)

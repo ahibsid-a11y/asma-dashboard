@@ -18,3 +18,4 @@
 - Report signers use a student-scoped database RPC returning only names and NIY; homeroom follows class master assignments and leadership follows existing positions, so student reports do not require access to private staff profiles.
 - Academic report competency text is derived client-safely from assessed TP descriptions, including combined Dinas subjects; never rewrite saved summaries or invent missing TP content for presentation changes.
 - Report print margin boxes use non-empty blanks to suppress Chromium's automatic date/title/URL while a bottom-center page counter retains pagination; verify with browser headers enabled as well as disabled.
+- Official report attendance comes from manual per-student semester summaries authorized by homeroom class assignments or leadership roles; field-level autosaves preserve other values, null means unfilled, and digital attendance remains separate comparison data.
