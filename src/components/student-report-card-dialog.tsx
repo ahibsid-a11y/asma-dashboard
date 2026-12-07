@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
+import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
+import foundationLogo from "@/assets/yayasan-alhanif.png.asset.json";
 import {
   getReportCardPondok,
   getReportCardDinas,
@@ -219,6 +221,11 @@ export function StudentReportCardDialog({
         </div>
 
         {/* Tab Selector - Hidden on Print */}
+        {activeTab !== "kesantrian" && (
+          <p className="no-print px-4 pt-2 text-xs text-muted-foreground sm:px-6">
+            Agar tanggal, judul halaman, dan alamat website tidak tercetak di tepi kertas, nonaktifkan “Header dan footer” di pengaturan cetak peramban. Gunakan kertas F4.
+          </p>
+        )}
         <div className="no-print overflow-x-auto px-4 pt-3 pb-0 shrink-0 sm:px-6">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ReportType)}>
             <TabsList className="grid min-w-[520px] w-full grid-cols-3">
@@ -324,12 +331,14 @@ function KopSurat({
   school,
   subtitle,
   isDinas = false,
+  isPondok = false,
 }: {
   school: any;
   subtitle: string;
   isDinas?: boolean;
+  isPondok?: boolean;
 }) {
-  const leftLogo = isDinas ? "/logo-dindik-cilegon.png" : school.logo || "/logo-alhanif.png";
+  const leftLogo = isDinas ? "/logo-dindik-cilegon.png" : isPondok ? foundationLogo.url : school.logo || "/logo-alhanif.png";
   const rightLogo = school.logo || "/logo-alhanif.png";
 
   return (
@@ -337,7 +346,10 @@ function KopSurat({
       <div className="report-letterhead-row flex items-center justify-between gap-4 pb-3 border-b-2 border-slate-900 print:border-black">
         <img
           src={leftLogo}
-          alt={isDinas ? "Logo Dindik Kota Cilegon" : "Logo AHIBS"}
+          alt={isDinas ? "Logo Dindik Kota Cilegon" : isPondok ? "Logo Yayasan Al Hanif Al Atsariyah Cilegon" : "Logo AHIBS"}
+          width={80}
+          height={80}
+          fetchPriority="high"
           className="w-20 h-20 object-contain shrink-0"
           onError={(e) => {
             (e.target as HTMLElement).style.display = "none";
@@ -583,7 +595,7 @@ function KesantrianSignatureBlock({
 // Shared: Grades Table
 // ──────────────────────────────────────────────────────────────
 
-function ReportGradesTable({ items, showTp = true }: { items: any[]; showTp?: boolean }) {
+function ReportGradesTable({ items }: { items: any[] }) {
   if (!items || items.length === 0) {
     return (
       <div className="text-xs text-muted-foreground p-3 border rounded text-center italic">
@@ -594,18 +606,25 @@ function ReportGradesTable({ items, showTp = true }: { items: any[]; showTp?: bo
 
   return (
     <table className="report-table w-full text-[11px] md:text-xs border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
+      <colgroup>
+        <col style={{ width: "5%" }} />
+        <col style={{ width: "25%" }} />
+        <col style={{ width: "8%" }} />
+        <col style={{ width: "10%" }} />
+        <col style={{ width: "52%" }} />
+      </colgroup>
       <thead>
         <tr className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 text-slate-900 dark:text-white print:text-black text-center font-bold">
           <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-8">No</th>
           <th className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-left">Mata Pelajaran</th>
           <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-12">KKM</th>
           <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-14">Nilai Akhir</th>
-          <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-12">Predikat</th>
           <th className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-left">Capaian Kompetensi</th>
         </tr>
       </thead>
       <tbody>
         {items.map((row, idx) => {
+          const { highestDesc, lowestDesc } = reportCompetencyDescriptions(row.tpList ?? []);
           const finalScore = Number(row.finalScore) || 0;
           const kkm = Number(row.subject?.kkm) || 75;
           const isRemedial = finalScore > 0 && finalScore < kkm;
@@ -615,16 +634,6 @@ function ReportGradesTable({ items, showTp = true }: { items: any[]; showTp?: bo
               <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-medium">{idx + 1}</td>
               <td className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 font-medium">
                 <div>{row.subject.name}</div>
-                {showTp && row.tpList && row.tpList.length > 0 && (
-                  <div className="text-[10px] text-slate-500 print:text-slate-600 mt-0.5">
-                    {row.tpList.length} Tujuan Pembelajaran (TP) dinilai
-                  </div>
-                )}
-                {row.components && row.components.length > 0 && (
-                  <div className="text-[10px] text-slate-500 print:text-slate-600 mt-0.5">
-                    Gabungan: {row.components.map((c: any) => `${c.name} (${c.score || "-"})`).join(", ")}
-                  </div>
-                )}
               </td>
               <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center text-slate-600 dark:text-slate-400 print:text-black">{kkm}</td>
               <td className={`border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-bold ${
@@ -632,19 +641,18 @@ function ReportGradesTable({ items, showTp = true }: { items: any[]; showTp?: bo
               }`}>
                 {finalScore > 0 ? finalScore : "-"}
               </td>
-              <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-bold">{row.letterGrade}</td>
               <td className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-[10.5px] leading-relaxed text-slate-700 dark:text-slate-300 print:text-black">
-                {row.highestDesc || row.lowestDesc ? (
+                {highestDesc || lowestDesc ? (
                   <div className="space-y-1">
-                    {row.highestDesc && <div>• {row.highestDesc}</div>}
-                    {row.lowestDesc && (
+                    {highestDesc && <div>• {highestDesc}</div>}
+                    {lowestDesc && (
                       <div className="text-amber-700 dark:text-amber-400 print:text-black font-medium">
-                        • {row.lowestDesc}
+                        • {lowestDesc}
                       </div>
                     )}
                   </div>
                 ) : finalScore > 0 ? (
-                  <span>Menunjukkan pemahaman materi sesuai dengan target capaian pembelajaran semester ini.</span>
+                  <span>Nilai TP belum tersedia.</span>
                 ) : (
                   <span className="text-slate-400 italic">Belum ada nilai yang diinput</span>
                 )}
@@ -667,9 +675,9 @@ function RaporPondok({ data }: { data: any }) {
       id="report-card-pondok"
       className="report-document mx-auto w-[190mm] bg-white text-slate-900 dark:bg-card dark:text-card-foreground p-[12mm] rounded-lg shadow-md print:shadow-none print:p-0 print:m-0 print:bg-white print:text-black border border-border/80 print:border-none"
     >
-      <KopSurat school={data.school} subtitle="Laporan Capaian Hasil Belajar Santri" />
+      <KopSurat school={data.school} subtitle="LAPORAN HASIL BELAJAR MURID" isPondok />
       <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 print:text-slate-600 text-center -mt-4 mb-6">
-        Kurikulum Merdeka & Kurikulum Kepesantrenan Terpadu
+        Kurikulum Merdeka & Kurikulum Diniyah
       </p>
 
       <BiodataGrid student={data.student} semester={data.semester} academicYear={data.academic_year} />
@@ -752,9 +760,9 @@ function RaporDinas({ data }: { data: any }) {
       id="report-card-dinas"
       className="report-document mx-auto w-[190mm] bg-white text-slate-900 dark:bg-card dark:text-card-foreground p-[12mm] rounded-lg shadow-md print:shadow-none print:p-0 print:m-0 print:bg-white print:text-black border border-border/80 print:border-none"
     >
-      <KopSurat school={data.school} subtitle="Laporan Hasil Belajar Peserta Didik" isDinas={true} />
+      <KopSurat school={data.school} subtitle="LAPORAN HASIL BELAJAR MURID" isDinas={true} />
       <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 print:text-slate-600 text-center -mt-4 mb-6">
-        Kurikulum Merdeka — Semester {data.semester === "1" ? "I (Ganjil)" : "II (Genap)"} — Tahun Pelajaran {data.academic_year}
+        Kurikulum Merdeka — Semester {data.semester === "1" ? "I (Ganjil)" : "II (Genap)"} — Tahun Ajaran {data.academic_year}
       </p>
 
       <BiodataGrid student={data.student} semester={data.semester} academicYear={data.academic_year} />
@@ -765,7 +773,7 @@ function RaporDinas({ data }: { data: any }) {
           <span className="font-bold text-xs uppercase px-2 py-0.5 bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200 print:bg-slate-200 print:text-black rounded">A</span>
           <h4 className="text-xs md:text-sm font-bold uppercase tracking-wide">Mata Pelajaran</h4>
         </div>
-        <ReportGradesTable items={data.subjects} showTp={false} />
+        <ReportGradesTable items={data.subjects} />
       </div>
 
       {/* Kokurikuler (P5/P5RA - Narasi 1 Paragraf) */}
@@ -773,7 +781,7 @@ function RaporDinas({ data }: { data: any }) {
         <div className="flex items-center gap-2 mb-2">
           <span className="font-bold text-xs uppercase px-2 py-0.5 bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200 print:bg-slate-200 print:text-black rounded">B</span>
           <h4 className="text-xs md:text-sm font-bold uppercase tracking-wide">
-            Kokurikuler (Projek Penguatan Profil Pelajar Pancasila & Rahmatan Lil 'Alamin)
+            KOKURIKULER
           </h4>
         </div>
         <div className="border border-slate-300 dark:border-slate-700 print:border-black rounded-md p-4 text-xs md:text-sm leading-relaxed text-slate-800 dark:text-slate-200 print:text-black bg-slate-50/60 dark:bg-slate-900/30 print:bg-transparent">

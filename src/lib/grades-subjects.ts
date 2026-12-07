@@ -10,6 +10,19 @@ export function selectAssignedSubjects<T extends { id: string; is_active: boolea
   return active.filter((subject) => assignedIds.has(subject.id));
 }
 
+export type ReportTp = { code: string; desc: string; score: number };
+
+/** Derive report text from saved TP scores, never from thresholds or stale summary text. */
+export function reportCompetencyDescriptions(tps: ReportTp[]) {
+  const assessed = tps.filter((tp) => Number.isFinite(tp.score) && tp.desc.trim());
+  const best = assessed.reduce<ReportTp | undefined>((current, tp) => !current || tp.score > current.score ? tp : current, undefined);
+  const worst = assessed.reduce<ReportTp | undefined>((current, tp) => !current || tp.score < current.score ? tp : current, undefined);
+  return {
+    highestDesc: best ? `Murid menunjukan penguasaan dalam ${best.desc.trim()}` : null,
+    lowestDesc: worst ? `Murid perlu bimbingan dan peningkatan dalam ${worst.desc.trim()}` : null,
+  };
+}
+
 type ReportItem = {
   subject: { id: string; code: string; name: string; group: string; kkm: number; order_index: number; is_active: boolean };
   finalScore: number;
@@ -17,6 +30,7 @@ type ReportItem = {
   highestDesc: string | null;
   lowestDesc: string | null;
   teacherNotes: string | null;
+  tpList?: ReportTp[];
   components?: { name: string; score: number }[];
 };
 
@@ -33,14 +47,13 @@ export function selectDinasReportSubjects(
     const components = sources.map((item) => ({ name: item.subject.name, score: Number(item.finalScore) || 0 }));
     const scored = components.filter((item) => item.score > 0);
     const finalScore = scored.length ? Math.round(scored.reduce((sum, item) => sum + item.score, 0) / scored.length * 10) / 10 : 0;
-    const best = scored.reduce<typeof scored[number] | undefined>((current, item) => !current || item.score > current.score ? item : current, undefined);
-    const worst = scored.reduce<typeof scored[number] | undefined>((current, item) => !current || item.score < current.score ? item : current, undefined);
+    const tpList = sources.flatMap((item) => item.tpList ?? []);
     result.push({
       subject: { id, code, name, group: code === "PAI" ? "Umum" : "Muatan Lokal", kkm: 75, order_index: order, is_active: true },
       finalScore,
       letterGrade: finalScore > 0 ? letterGrade(finalScore) : "-",
-      highestDesc: best && best.score >= 75 ? `Menunjukkan penguasaan yang sangat baik dalam ${best.name}.` : null,
-      lowestDesc: worst && worst.score < 75 ? `Perlu bimbingan dan peningkatan pemahaman dalam ${worst.name}.` : null,
+      ...reportCompetencyDescriptions(tpList),
+      tpList,
       teacherNotes: null,
       components,
     });

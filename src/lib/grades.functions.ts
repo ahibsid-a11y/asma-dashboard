@@ -1401,6 +1401,27 @@ export const getReportCardDinas = createServerFn({ method: "POST" })
       summaryMap.set(sum.subject_id, sum as StudentSubjectSummary);
     }
 
+    // Read assessed TP for this period, including components of combined Dinas subjects.
+    const { classNameVariants } = await import("./curriculum-plan.server");
+    const { data: assessedTp, error: tpError } = await supabaseAdmin
+      .from("student_tp_grades")
+      .select("score,learning_objectives!inner(subject_id,code,description)")
+      .eq("student_id", data.student_id)
+      .eq("learning_objectives.semester", data.semester)
+      .eq("learning_objectives.academic_year", data.academic_year)
+      .in("learning_objectives.class_name", classNameVariants(student.class ?? ""));
+    if (tpError) throw new Error("Nilai TP rapor belum dapat dimuat. Silakan coba kembali.");
+    const tpBySubject: Record<string, { code: string; desc: string; score: number }[]> = {};
+    for (const entry of assessedTp ?? []) {
+      const objective = entry.learning_objectives;
+      if (!objective || entry.score == null) continue;
+      (tpBySubject[objective.subject_id] ??= []).push({
+        code: objective.code,
+        desc: objective.description,
+        score: Number(entry.score),
+      });
+    }
+
     // Preserve assigned subjects and explicit grades before considering combined subjects.
     const reportItems = activeSubjects.map((subject) => {
       const summary = summaryMap.get(subject.id);
@@ -1411,6 +1432,7 @@ export const getReportCardDinas = createServerFn({ method: "POST" })
         highestDesc: summary?.highest_tp_desc || null,
         lowestDesc: summary?.lowest_tp_desc || null,
         teacherNotes: summary?.teacher_notes || null,
+        tpList: (tpBySubject[subject.id] ?? []).sort((a, b) => a.code.localeCompare(b.code)),
       };
     });
     const dinasSubjects = selectDinasReportSubjects(reportItems, (score) => calculateLetterGrade(score).grade);

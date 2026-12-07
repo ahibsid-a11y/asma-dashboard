@@ -178,6 +178,7 @@
   body.report-dialog-open > *:not(.report-dialog-content),
   body.printing-report-active > *:not(.report-dialog-content),
   .no-print,
+  .report-dialog-content > button,
   [data-radix-portal] > div[data-state]:not([role="dialog"]),
   div[data-state][class*="bg-black/"],
   header,
@@ -324,7 +325,7 @@
   .report-document .report-table th:first-child { width: 8mm !important; }
   .report-document .report-table th:nth-child(3) { width: 12mm !important; }
   .report-document .report-table th:nth-child(4) { width: 16mm !important; }
-  .report-document .report-table th:nth-child(5) { width: 16mm !important; }
+  .report-document .report-table th:nth-child(2) { width: 48mm !important; }
 
   .report-document .report-grade-section {
     margin-bottom: 10pt !important;
