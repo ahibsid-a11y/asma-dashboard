@@ -223,7 +223,7 @@ export function StudentReportCardDialog({
         {/* Tab Selector - Hidden on Print */}
         {activeTab !== "kesantrian" && (
           <p className="no-print px-4 pt-2 text-xs text-muted-foreground sm:px-6">
-            Agar tanggal, judul halaman, dan alamat website tidak tercetak di tepi kertas, nonaktifkan “Header dan footer” di pengaturan cetak peramban. Nomor halaman tetap tercetak otomatis. Gunakan kertas F4.
+            Gunakan kertas F4. Tanggal, judul halaman, dan alamat website di tepi kertas disembunyikan otomatis pada Chrome/Edge terbaru; nomor halaman tetap tercetak. Jika peramban lain masih menampilkannya, nonaktifkan “Header dan footer” di pengaturan cetak.
           </p>
         )}
         <div className="no-print overflow-x-auto px-4 pt-3 pb-0 shrink-0 sm:px-6">

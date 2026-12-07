@@ -165,6 +165,13 @@
     size: 215mm 330mm; /* Format F4 / Folio (215 x 330 mm) */
     margin: 12mm;
 
+    /* A non-empty blank overrides Chromium's automatic date/title/URL margin content. */
+    @top-left { content: " "; }
+    @top-center { content: " "; }
+    @top-right { content: " "; }
+    @bottom-left { content: " "; }
+    @bottom-right { content: " "; }
+
     /* Nomor halaman tercetak otomatis, meski "Header dan footer" peramban dimatikan */
     @bottom-center {
       content: "Halaman " counter(page) " dari " counter(pages);

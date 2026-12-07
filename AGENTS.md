@@ -17,3 +17,4 @@
 - Teacher assessment autosaves use a coalescing serial queue with captured student/period payloads and await completion before navigation; additive forms reuse a stable record ID so typing cannot create duplicate records.
 - Report signers use a student-scoped database RPC returning only names and NIY; homeroom follows class master assignments and leadership follows existing positions, so student reports do not require access to private staff profiles.
 - Academic report competency text is derived client-safely from assessed TP descriptions, including combined Dinas subjects; never rewrite saved summaries or invent missing TP content for presentation changes.
+- Report print margin boxes use non-empty blanks to suppress Chromium's automatic date/title/URL while a bottom-center page counter retains pagination; verify with browser headers enabled as well as disabled.
