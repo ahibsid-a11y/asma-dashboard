@@ -164,6 +164,14 @@
   @page {
     size: 215mm 330mm; /* Format F4 / Folio (215 x 330 mm) */
     margin: 12mm;
+
+    /* Nomor halaman tercetak otomatis, meski "Header dan footer" peramban dimatikan */
+    @bottom-center {
+      content: "Halaman " counter(page) " dari " counter(pages);
+      font-family: Arial, sans-serif;
+      font-size: 8pt;
+      color: #000000;
+    }
   }
 
   body {
