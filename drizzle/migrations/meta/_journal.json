@@ -36,6 +36,13 @@
       "when": 1796614286357,
       "tag": "0004_create_report_attendance_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796614480744,
+      "tag": "0005_recognize_homeroom_class_assignment",
+      "breakpoints": true
     }
   ]
 }

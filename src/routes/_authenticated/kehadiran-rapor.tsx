@@ -278,7 +278,7 @@ function ReportAttendancePage() {
           <Card>
             <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <CardTitle className="text-base">Rekap Kelas {selectedClass}</CardTitle>
+                <CardTitle className="text-base">Rekap {selectedClass}</CardTitle>
                 <CardDescription>{students.length} murid aktif · {completeCount} rekap lengkap</CardDescription>
               </div>
               <Badge variant="secondary" className="w-fit gap-1.5">
