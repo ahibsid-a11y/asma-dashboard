@@ -545,6 +545,7 @@ const MENUS: Record<AccountType, NavKey[]> = {
   ],
   wali_kelas: [
     "dashboard",
+    "rekap-nilai",
     "scan-presensi",
     "presensi-insidental",
     "absensi-diri",
