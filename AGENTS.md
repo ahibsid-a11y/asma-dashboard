@@ -19,3 +19,4 @@
 - Academic report competency text is derived client-safely from assessed TP descriptions, including combined Dinas subjects; never rewrite saved summaries or invent missing TP content for presentation changes.
 - Report print margin boxes use non-empty blanks to suppress Chromium's automatic date/title/URL while a bottom-center page counter retains pagination; verify with browser headers enabled as well as disabled.
 - Official report attendance comes from manual per-student semester summaries authorized by homeroom class assignments or leadership roles; field-level autosaves preserve other values, null means unfilled, and digital attendance remains separate comparison data.
+- KKM editing uses the existing authenticated subject update with only ID and KKM; invalidate academic and report caches without rewriting grades or class assignments.

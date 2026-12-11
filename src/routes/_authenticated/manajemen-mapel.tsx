@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/select";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import { manageSubject } from "@/lib/grades.functions";
+import { isMemberAdmin } from "@/lib/roles";
+import { subjectKkmUpdate } from "@/lib/subject-kkm";
 import {
   deleteClassSubjectAssignment,
   getSubjectAssignmentContext,
@@ -55,7 +57,7 @@ export const Route = createFileRoute("/_authenticated/manajemen-mapel")({
       { title: "Manajemen Mapel & Guru | SIM-AHIBS" },
       {
         name: "description",
-        content: "Pengaturan mata pelajaran per kelas dan penugasan guru pengampu SIM-AHIBS.",
+        content: "Pengaturan KKM, mata pelajaran per kelas dan penugasan guru pengampu SIM-AHIBS.",
       },
       { property: "og:title", content: "Manajemen Mapel & Guru | SIM-AHIBS" },
       {
@@ -63,6 +65,7 @@ export const Route = createFileRoute("/_authenticated/manajemen-mapel")({
         content: "Pengaturan mata pelajaran per kelas dan penugasan guru pengampu SIM-AHIBS.",
       },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ManajemenMapelPage,
@@ -99,6 +102,22 @@ function ManajemenMapelPage() {
   const [newKkm, setNewKkm] = useState<number>(75);
   const [newJp, setNewJp] = useState<number>(2);
   const createSubjectFn = useServerFn(manageSubject);
+  const canEditKkm = isMemberAdmin(profile?.account_type) || profile?.account_type === "waka_kurikulum";
+  const [kkmOpen, setKkmOpen] = useState(false);
+  const [kkmSubjectId, setKkmSubjectId] = useState("");
+  const [kkmValue, setKkmValue] = useState("");
+  const kkmMutation = useMutation({
+    mutationFn: () => createSubjectFn({ data: subjectKkmUpdate(kkmSubjectId, kkmValue) }),
+    onSuccess: async () => {
+      await Promise.all([
+        "schedule-assignment-context", "class-subjects", "input-grades-sheet",
+        "class-grades-recap", "my-academic-grades", "report-card-pondok", "report-card-dinas",
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      toast.success("KKM berhasil disimpan. Nilai murid tetap tidak berubah.");
+      setKkmOpen(false);
+    },
+    onError: (error: Error) => toast.error(error.message || "KKM gagal disimpan. Silakan coba lagi."),
+  });
 
   const createSubjectMutation = useMutation({
     mutationFn: async () => {
@@ -152,6 +171,12 @@ function ManajemenMapelPage() {
   });
 
   const subjects = contextQuery.data?.subjects || [];
+  const openKkm = (subjectId: string) => {
+    const subject = subjects.find((item) => item.id === subjectId);
+    setKkmSubjectId(subject?.id ?? "");
+    setKkmValue(subject ? String(subject.kkm) : "");
+    setKkmOpen(true);
+  };
   const classes = contextQuery.data?.classes || [];
 
   useEffect(() => {
@@ -298,6 +323,11 @@ function ManajemenMapelPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canEditKkm && (
+              <Button variant="outline" size="sm" onClick={() => openKkm(subjects[0]?.id ?? "")} disabled={contextQuery.isLoading || subjects.length === 0}>
+                <Edit2 className="mr-1.5 h-4 w-4" /> Ubah KKM
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -442,6 +472,7 @@ function ManajemenMapelPage() {
                       <th className="p-3 font-medium w-24">Kode</th>
                       <th className="p-3 font-medium">Nama Mata Pelajaran</th>
                       <th className="p-3 font-medium">Kelompok</th>
+                      <th className="p-3 font-medium text-center">KKM</th>
                       <th className="p-3 font-medium">Guru Pengampu</th>
                       <th className="p-3 font-medium text-center w-24">Alokasi JP</th>
                       <th className="p-3 font-medium text-center w-24">Aksi</th>
@@ -472,6 +503,14 @@ function ManajemenMapelPage() {
                           <td className="p-3 font-bold text-primary">{a.subject_code}</td>
                           <td className="p-3 font-semibold text-foreground">{a.subject_name}</td>
                           <td className="p-3">{groupBadge}</td>
+                          <td className="p-3 text-center">
+                            <span className="font-semibold">{subjects.find((subject) => subject.id === a.subject_id)?.kkm ?? "—"}</span>
+                            {canEditKkm && subjects.some((subject) => subject.id === a.subject_id) && (
+                              <Button variant="ghost" size="sm" className="mt-1 h-7 whitespace-nowrap text-xs" onClick={() => openKkm(a.subject_id)} aria-label={`Ubah KKM ${a.subject_name}`}>
+                                Ubah KKM
+                              </Button>
+                            )}
+                          </td>
                           <td className="p-3">
                             {a.teacher_name ? (
                               <div className="flex items-center gap-1.5 font-medium text-foreground">
@@ -634,6 +673,43 @@ function ManajemenMapelPage() {
               </Button>
               <Button onClick={handleCopyClass}>Salin Sekarang</Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={kkmOpen} onOpenChange={(open) => { if (!kkmMutation.isPending) setKkmOpen(open); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Ubah KKM Mata Pelajaran</DialogTitle>
+              <DialogDescription>
+                KKM berlaku untuk mapel ini di semua kelas dan tahun ajaran, termasuk Input Nilai, Rekap Nilai, dan rapor. Angka nilai murid yang sudah tersimpan tidak diubah.
+              </DialogDescription>
+            </DialogHeader>
+            <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); kkmMutation.mutate(); }}>
+              <div className="space-y-2">
+                <Label htmlFor="kkm-subject">Mata Pelajaran</Label>
+                <Select value={kkmSubjectId} onValueChange={(id) => {
+                  setKkmSubjectId(id);
+                  const subject = subjects.find((item) => item.id === id);
+                  setKkmValue(subject ? String(subject.kkm) : "");
+                }} disabled={kkmMutation.isPending}>
+                  <SelectTrigger id="kkm-subject"><SelectValue placeholder="Pilih mata pelajaran" /></SelectTrigger>
+                  <SelectContent>{subjects.map((subject) => (
+                    <SelectItem key={subject.id} value={subject.id}>{subject.name}</SelectItem>
+                  ))}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="kkm-value">KKM Baru</Label>
+                <Input id="kkm-value" type="number" min={50} max={100} step={1} required value={kkmValue} onChange={(event) => setKkmValue(event.target.value)} disabled={kkmMutation.isPending} />
+                <p className="text-xs text-muted-foreground">Masukkan bilangan bulat 50–100.</p>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={kkmMutation.isPending} onClick={() => setKkmOpen(false)}>Batal</Button>
+                <Button type="submit" disabled={!kkmSubjectId || !kkmValue || kkmMutation.isPending}>
+                  {kkmMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Simpan KKM
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 

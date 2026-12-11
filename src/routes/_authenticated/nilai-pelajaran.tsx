@@ -204,7 +204,7 @@ function NilaiPelajaranPage() {
                 <p className="text-2xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
                   {stats.tuntasCount}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Nilai ≥ KKM (75)</p>
+                <p className="text-[11px] text-muted-foreground">Nilai ≥ KKM masing-masing mapel</p>
               </div>
             </CardContent>
           </Card>
