@@ -1466,11 +1466,11 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
       .parse(data),
   )
   .middleware([requireSupabaseAuth])
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  .handler(async ({ data, context }) => {
+    const supabase = (context as Ctx).supabase;
 
     // 1. Profil santri
-    const { data: student, error: stdErr } = await (supabaseAdmin as any)
+    const { data: student, error: stdErr } = await (supabase as any)
       .from("profiles")
       .select("id,name,display_name,nis_nip,dorm,class,avatar,halaqoh")
       .eq("id", data.student_id)
@@ -1493,7 +1493,7 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
     // 3. Get mutabaah activities
     let activities: { id: string; title: string; category: string; order_index: number }[] = [];
     try {
-      const { data: actData } = await (supabaseAdmin as any)
+      const { data: actData } = await (supabase as any)
         .from("mutabaah_activities")
         .select("id,title,category,order_index")
         .eq("is_active", true)
@@ -1504,7 +1504,7 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
     // 4. Get mutabaah records for this student in date range
     let records: { activity_id: string; status: boolean; date: string }[] = [];
     try {
-      const { data: recData } = await (supabaseAdmin as any)
+      const { data: recData } = await (supabase as any)
         .from("mutabaah_records")
         .select("activity_id,status,date")
         .eq("student_id", data.student_id)
@@ -1559,23 +1559,39 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
     const totalCompleted = categorySummary.reduce((s, c) => s + c.totalCompleted, 0);
     const overallPercentage = totalExpected > 0 ? Math.round((totalCompleted / totalExpected) * 100) : 0;
 
-    // 8. Musyrif info from dorm
+    // 8. Signatures (also verifies caller authorization for this student's report)
+    const signatures = await resolveReportSignatures(supabase, data.student_id);
+
+    // 9. Kehadiran
+    const attendance = await resolveAttendance(supabase, data.student_id, data.semester, data.academic_year);
+
+    // 10. Musyrif info from dorm (only name & NIY after authorization above)
     let musyrifName = "Musyrif Asrama";
     let musyrifNiy = "-";
     try {
       if (student.dorm) {
-        const { data: dormRow } = await (supabaseAdmin as any)
+        const { data: dormRow } = await (supabase as any)
           .from("dorms")
           .select("musyrif_id")
           .eq("name", student.dorm)
           .maybeSingle();
 
         if (dormRow?.musyrif_id) {
-          const { data: musyrif } = await (supabaseAdmin as any)
+          const { data: musyrifRow } = await (supabase as any)
             .from("profiles")
             .select("name,nis_nip")
             .eq("id", dormRow.musyrif_id)
             .maybeSingle();
+          let musyrif = musyrifRow;
+          if (!musyrif) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: fallbackMusyrif } = await (supabaseAdmin as any)
+              .from("profiles")
+              .select("name,nis_nip")
+              .eq("id", dormRow.musyrif_id)
+              .maybeSingle();
+            musyrif = fallbackMusyrif;
+          }
           if (musyrif) {
             musyrifName = musyrif.name || "Musyrif Asrama";
             musyrifNiy = musyrif.nis_nip || "-";
@@ -1583,12 +1599,6 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
         }
       }
     } catch {}
-
-    // 9. Signatures
-    const signatures = await resolveReportSignatures(supabaseAdmin, data.student_id);
-
-    // 10. Kehadiran
-    const attendance = await resolveAttendance(supabaseAdmin, data.student_id, data.semester, data.academic_year);
 
     return {
       reportType: "kesantrian" as const,
