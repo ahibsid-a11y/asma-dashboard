@@ -49,7 +49,7 @@ export function selectDinasReportSubjects(
     const finalScore = scored.length ? Math.round(scored.reduce((sum, item) => sum + item.score, 0) / scored.length * 10) / 10 : 0;
     const tpList = sources.flatMap((item) => item.tpList ?? []);
     result.push({
-      subject: { id, code, name, group: code === "PAI" ? "Umum" : "Muatan Lokal", kkm: 75, order_index: order, is_active: true },
+      subject: { id, code, name, group: code === "PAI" ? "Umum" : "Muatan Lokal", kkm: 70, order_index: order, is_active: true },
       finalScore,
       letterGrade: finalScore > 0 ? letterGrade(finalScore) : "-",
       ...reportCompetencyDescriptions(tpList),

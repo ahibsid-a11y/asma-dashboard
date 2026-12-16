@@ -63,7 +63,7 @@ export type GradingSettings = {
 
 export const DEFAULT_SUBJECTS: Omit<AcademicSubject, "id">[] = [
   // Umum (Kemendikdasmen / Kurikulum Merdeka)
-  { code: "PAI", name: "Pendidikan Agama Islam & Budi Pekerti", group: "Umum", kkm: 75, order_index: 1, is_active: true },
+  { code: "PAI", name: "Pendidikan Agama Islam & Budi Pekerti", group: "Umum", kkm: 70, order_index: 1, is_active: true },
   { code: "PPKN", name: "Pendidikan Pancasila", group: "Umum", kkm: 75, order_index: 2, is_active: true },
   { code: "BIN", name: "Bahasa Indonesia", group: "Umum", kkm: 75, order_index: 3, is_active: true },
   { code: "MAT", name: "Matematika", group: "Umum", kkm: 75, order_index: 4, is_active: true },

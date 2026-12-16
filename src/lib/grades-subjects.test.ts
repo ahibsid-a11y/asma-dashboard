@@ -41,6 +41,14 @@ describe("printed academic subjects preserve class assignments and saved scores"
     const local = item("mulok", "Muatan Lokal", 91, "MULOK");
     assert.deepEqual(selectDinasReportSubjects([local, item("arab", "Bahasa Arab", 70)], () => "C"), [local]);
   });
+  it("uses KKM 70 for combined PAI and local content in every class", () => {
+    const result = selectDinasReportSubjects([
+      item("fiqih", "Diniyyah", 80),
+      item("arab", "Bahasa Arab", 90),
+    ], () => "B");
+    assert.equal(result.find((row) => row.subject.code === "PAI")?.subject.kkm, 70);
+    assert.equal(result.find((row) => row.subject.code === "MULOK")?.subject.kkm, 70);
+  });
   it("uses only active class assignments when building combined report grades", () => {
     const catalog = [item("fiqih", "Diniyyah", 80), item("tauhid", "Diniyyah", 100)];
     const assigned = selectAssignedSubjects(catalog.map((row) => row.subject), [{ subject_id: "fiqih" }], false);
