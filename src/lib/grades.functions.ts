@@ -608,7 +608,7 @@ export const getInputGradesSheet = createServerFn({ method: "POST" })
           .from("student_subject_summaries")
           .select("*")
           .eq("subject_id", data.subject_id)
-          .eq("class_name", data.class_name)
+          .in("class_name", classVariants)
           .eq("semester", data.semester)
           .eq("academic_year", data.academic_year)
           .in("student_id", studentIds);
