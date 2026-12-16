@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
 import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
+import { formatPondokRank, pondokRankingNote } from "@/lib/pondok-ranking";
 import { formatReportAttendanceValue, type ReportAttendanceCounts } from "@/lib/report-attendance";
 import foundationLogo from "@/assets/yayasan-alhanif.png.asset.json";
 import {
@@ -732,6 +733,23 @@ function RaporPondok({ data }: { data: any }) {
       )}
 
       {/* Kehadiran & Catatan */}
+      <div className="mb-5 text-xs print-section print-avoid-break">
+        <table className="w-full border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
+          <thead>
+            <tr className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200">
+              <th className="border border-slate-300 px-3 py-2 text-left dark:border-slate-700 print:border-black">Total Nilai Akhir</th>
+              <th className="border border-slate-300 px-3 py-2 text-left dark:border-slate-700 print:border-black">Peringkat</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="border border-slate-300 px-3 py-2 dark:border-slate-700 print:border-black">{data.ranking.total === null ? "Belum lengkap" : data.ranking.total}</td>
+              <td data-testid="pondok-class-rank" className="border border-slate-300 px-3 py-2 font-bold dark:border-slate-700 print:border-black">{formatPondokRank(data.ranking)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-400 print:text-black">{pondokRankingNote(data.ranking)}</p>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
         <AttendanceTable attendance={data.attendance} />
         <div className="md:col-span-2 border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">

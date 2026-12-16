@@ -1,4 +1,5 @@
 # Mapel dan nilai siswa
+- [x] Tambahkan total dan peringkat 1–10 pada Rapor Pondok per kelas/periode tanpa mengubah nilai; 22 tes dan tujuh skenario agregasi lulus. Akun peminta: total 1308.3/peringkat 1, di luar sepuluh dan semester kosong diuji; cetak F4 tiga halaman (sama dengan rapor tanpa peringkat) dan Word memuat ringkasan. Tampilan Microsoft Word dan akun siswa langsung belum diuji.
 - [x] Tambahkan pilihan bulan ekskul bulanan pada pengaturan dan pendaftaran; tagihan per bulan, presensi berdasarkan tanggal, portal dan rekap tersinkron. Sembilan tes lulus; akun peminta diuji Oktober/Desember, November tanpa peserta, presensi tersimpan terbaca kembali; data pengujian dipulihkan. Akun siswa langsung belum diuji karena izin sesi sebelumnya ditolak.
 - [x] Sinkronkan nama penandatangan rapor dengan wali kelas dan jabatan kepala sekolah tanpa mengubah data; sembilan tes lulus, akun peminta menampilkan nama/NIY di Pondok, Dinas, PDF dua halaman dan Word; akses akun siswa langsung tetap terhalang izin sesi sebelumnya.
 - [x] Rapikan kolom Input Nilai agar setiap angka tetap terlihat saat TP bertambah.

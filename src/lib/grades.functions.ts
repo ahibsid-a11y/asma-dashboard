@@ -3,6 +3,7 @@ import { z } from "zod";
 import { selectAssignedSubjects, selectDinasReportSubjects } from "./grades-subjects";
 import { resolveReportSignatures } from "./report-signatures";
 import { officialReportAttendance } from "./report-attendance";
+import { pondokRankingSchema } from "./pondok-ranking";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMemberAdmin } from "@/lib/roles";
@@ -1313,6 +1314,15 @@ export const getReportCardPondok = createServerFn({ method: "POST" })
     // 7. Wali Kelas & Kepala Sekolah dari DB
     const signatures = await resolveReportSignatures(supabaseAdmin, data.student_id);
 
+    // Return only this student's rank; peers' grades never leave the database.
+    const { data: rankData, error: rankError } = await supabaseAdmin.rpc("get_pondok_report_rank", {
+      _student_id: data.student_id,
+      _semester: data.semester,
+      _academic_year: data.academic_year,
+    });
+    if (rankError) throw new Error("Peringkat Rapor Pondok belum dapat dimuat. Silakan coba kembali.");
+    const ranking = pondokRankingSchema.parse(rankData);
+
     return {
       reportType: "pondok" as const,
       student,
@@ -1328,6 +1338,7 @@ export const getReportCardPondok = createServerFn({ method: "POST" })
         logo: "/logo-alhanif.png",
       },
       groupedSubjects: grouped,
+      ranking,
       attendance,
       signatures,
     };

@@ -43,6 +43,13 @@
       "when": 1796614480744,
       "tag": "0005_recognize_homeroom_class_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797386736672,
+      "tag": "0006_pondok_report_class_rank",
+      "breakpoints": true
     }
   ]
 }

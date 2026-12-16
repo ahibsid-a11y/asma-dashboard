@@ -2297,6 +2297,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_pondok_report_rank: {
+        Args: { _academic_year: string; _semester: string; _student_id: string }
+        Returns: Json
+      }
       get_report_signatures: { Args: { _student_id: string }; Returns: Json }
       has_role: {
         Args: {
