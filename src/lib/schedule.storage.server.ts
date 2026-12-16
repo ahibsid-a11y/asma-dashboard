@@ -1,3 +1,5 @@
+import { classNameKey, classNameVariants, storedClassName } from "./curriculum-plan.server";
+
 export type ClassSubjectAssignment = {
   id: string;
   academic_year: string;
@@ -75,7 +77,8 @@ export async function getAssignments(
     .eq("academic_year", academicYear)
     .order("subject_name", { ascending: true });
   if (className && className !== "all") {
-    query = query.eq("class_name", className);
+    // Penugasan lama bisa tersimpan dengan nama kelas sebelum diubah.
+    query = query.in("class_name", classNameVariants(className));
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -113,6 +116,10 @@ export async function saveAssignment(
     if (updated) return updated as ClassSubjectAssignment;
   }
 
+  payload.class_name = await storedClassName(db, "class_subject_assignments", payload.class_name, {
+    academic_year: payload.academic_year,
+    subject_id: payload.subject_id,
+  });
   const { data: upserted, error: upsertError } = await db
     .from("class_subject_assignments")
     .upsert(payload, { onConflict: "academic_year,class_name,subject_id" })
@@ -143,7 +150,7 @@ export async function getTimetableSlots(
     .eq("academic_year", academicYear)
     .eq("semester", semester)
     .order("period", { ascending: true });
-  if (className && className !== "all") query = query.eq("class_name", className);
+  if (className && className !== "all") query = query.in("class_name", classNameVariants(className));
   if (teacherId) query = query.eq("teacher_id", teacherId);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -188,7 +195,7 @@ export async function saveSlot(
       fields.teacher_id,
       id,
     );
-    if (conflict && conflict.class_name !== fields.class_name) {
+    if (conflict && classNameKey(conflict.class_name) !== classNameKey(fields.class_name)) {
       return { slot: conflict, conflict };
     }
   }
@@ -211,6 +218,12 @@ export async function saveSlot(
     updated_at: new Date().toISOString(),
   };
 
+  payload.class_name = await storedClassName(db, "timetable_slots", payload.class_name, {
+    academic_year: payload.academic_year,
+    semester: payload.semester,
+    day: payload.day,
+    period: payload.period,
+  });
   const { data: upserted, error } = await db
     .from("timetable_slots")
     .upsert(payload, { onConflict: "academic_year,semester,class_name,day,period" })

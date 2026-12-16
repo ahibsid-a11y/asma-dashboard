@@ -328,20 +328,27 @@ export const manageLearningObjective = createServerFn({ method: "POST" })
         teacher_id: ctx.userId,
       });
 
+      const { classNameVariants, storedClassName } = await import("./curriculum-plan.server");
       const { count } = await (supabaseAdmin as any)
         .from("learning_objectives")
         .select("id", { count: "exact", head: true })
         .eq("subject_id", data.subject_id)
-        .eq("class_name", data.class_name)
+        .in("class_name", classNameVariants(data.class_name))
         .eq("academic_year", data.academic_year)
         .eq("semester", data.semester);
+      // TP berkode sama yang tersimpan dengan nama kelas lama diperbarui, bukan digandakan.
+      const tpClassName = await storedClassName(supabaseAdmin, "learning_objectives", data.class_name, {
+        subject_id: data.subject_id,
+        academic_year: data.academic_year,
+        code: data.code,
+      });
 
       const nextOrder = data.order_index || (count ?? 0) + 1;
 
       const row = {
         plan_id: planId,
         subject_id: data.subject_id,
-        class_name: data.class_name,
+        class_name: tpClassName,
         semester: data.semester,
         academic_year: data.academic_year,
         code: data.code,

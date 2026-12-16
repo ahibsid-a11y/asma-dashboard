@@ -61,13 +61,14 @@ export const getCurriculumPlan = createServerFn({ method: "POST" })
     // 2. Ambil atau Inisialisasi Plan
     let plan: CurriculumPlan | null = null;
     try {
-      const { data: pData, error: pErr } = await (supabaseAdmin as any)
-        .from("curriculum_plans")
-        .select("*")
-        .eq("subject_id", data.subject_id)
-        .eq("class_name", data.class_name)
-        .eq("academic_year", data.academic_year)
-        .maybeSingle();
+      const { findPlanForClass } = await import("./curriculum-plan.server");
+      let pData: any = null;
+      let pErr: unknown = null;
+      try {
+        pData = await findPlanForClass(supabaseAdmin, data);
+      } catch (lookupError) {
+        pErr = lookupError;
+      }
 
       if (!pErr && pData) {
         plan = pData as CurriculumPlan;
@@ -673,15 +674,19 @@ export const getCurriculumSupervisionRecap = createServerFn({ method: "POST" })
         .select("*, profiles:teacher_id(id,name,display_name,nis_nip)")
         .eq("academic_year", data.academic_year);
 
+      const { classNameVariants, classNameKey } = await import("./curriculum-plan.server");
       if (data.class_name && data.class_name !== "all") {
-        query = query.eq("class_name", data.class_name);
+        query = query.in("class_name", classNameVariants(data.class_name));
       }
 
       const { data: plans, error: pErr } = await query;
       if (!pErr && plans && plans.length > 0) {
         const planMap = new Map<string, any>();
         for (const p of plans) {
-          planMap.set(`${p.subject_id}_${p.class_name}`, p);
+          const key = `${p.subject_id}_${classNameKey(p.class_name)}`;
+          const current = planMap.get(key);
+          // Nama kelas lama dan baru menunjuk kelas yang sama; tampilkan perangkat ajar yang terisi.
+          if (!current || (p.total_tp_count || 0) > (current.total_tp_count || 0)) planMap.set(key, p);
         }
 
         const classList =
@@ -696,7 +701,7 @@ export const getCurriculumSupervisionRecap = createServerFn({ method: "POST" })
 
         for (const cls of classList) {
           for (const sbj of activeSubjects) {
-            const plan = planMap.get(`${sbj.id}_${cls}`);
+            const plan = planMap.get(`${sbj.id}_${classNameKey(cls)}`);
             const tpCount = plan?.total_tp_count || 0;
             const completionPct = Number(plan?.completion_percentage) || 0;
             const realGanjil = Number(plan?.realization_ganjil_percentage) || 0;

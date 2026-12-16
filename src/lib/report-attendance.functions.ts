@@ -55,19 +55,22 @@ export const getReportAttendanceWorkspace = createServerFn({ method: "POST" })
       return { classes: classNames, selectedClass: null, students: [] };
     }
 
+    const { classNameVariants } = await import("./curriculum-plan.server");
+    const classVariants = classNameVariants(selectedClass);
     const [{ data: students, error: studentError }, { data: summaries, error: summaryError }] =
       await Promise.all([
         ctx.supabase
           .from("profiles")
           .select("id,name,display_name,nis_nip,class")
-          .eq("class", selectedClass)
+          .in("class", classVariants)
           .eq("account_type", "santri")
           .eq("status", "Aktif")
           .order("name", { ascending: true }),
+        // Rekap lama bisa tersimpan dengan nama kelas sebelum diubah ("Kelas 7A" vs "7A").
         ctx.supabase
           .from("report_attendance_summaries")
           .select("student_id,sakit,izin,alpa,homeroom_note,updated_at")
-          .eq("class_name", selectedClass)
+          .in("class_name", classVariants)
           .eq("academic_year", data.academic_year)
           .eq("semester", data.semester),
       ]);

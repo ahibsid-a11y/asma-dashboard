@@ -57,6 +57,13 @@
       "when": 1797389551964,
       "tag": "0007_add_homeroom_report_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797404666203,
+      "tag": "0008_report_attendance_class_name_variants",
+      "breakpoints": true
     }
   ]
 }

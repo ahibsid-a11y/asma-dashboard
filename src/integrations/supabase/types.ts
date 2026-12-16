@@ -2317,6 +2317,7 @@ export type Database = {
       is_member_admin: { Args: { _user_id: string }; Returns: boolean }
       is_not_santri: { Args: { _user_id: string }; Returns: boolean }
       is_session_admin: { Args: { _user_id: string }; Returns: boolean }
+      normalize_class_name: { Args: { _name: string }; Returns: string }
     }
     Enums: {
       app_role:
