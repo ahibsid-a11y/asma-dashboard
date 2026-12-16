@@ -1392,6 +1392,7 @@ export type Database = {
           alpa: number | null
           class_name: string
           created_at: string
+          homeroom_note: string | null
           id: string
           izin: number | null
           sakit: number | null
@@ -1406,6 +1407,7 @@ export type Database = {
           alpa?: number | null
           class_name: string
           created_at?: string
+          homeroom_note?: string | null
           id?: string
           izin?: number | null
           sakit?: number | null
@@ -1419,6 +1421,7 @@ export type Database = {
           alpa?: number | null
           class_name?: string
           created_at?: string
+          homeroom_note?: string | null
           id?: string
           izin?: number | null
           sakit?: number | null

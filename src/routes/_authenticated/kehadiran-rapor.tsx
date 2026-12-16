@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Loader2,
+  MessageSquareText,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -16,6 +17,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -33,14 +41,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { useAutosaveQueue } from "@/hooks/use-autosave-queue";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import {
   getReportAttendanceWorkspace,
   saveReportAttendanceValue,
+  saveReportHomeroomNote,
 } from "@/lib/report-attendance.functions";
 import {
+  HOMEROOM_NOTE_MAX_LENGTH,
   isReportAttendanceComplete,
+  normalizeHomeroomNote,
   parseReportAttendanceInput,
   type ReportAttendanceCounts,
   type ReportAttendanceField,
@@ -52,12 +64,12 @@ export const Route = createFileRoute("/_authenticated/kehadiran-rapor")({
       { title: "Kehadiran Rapor | SIM-AHIBS" },
       {
         name: "description",
-        content: "Input manual rekap Sakit, Izin, dan Alfa murid per kelas untuk rapor SMPIT Putra Al-Hanif.",
+        content: "Input manual rekap kehadiran dan catatan wali kelas untuk setiap murid pada rapor SMPIT Putra Al-Hanif.",
       },
       { property: "og:title", content: "Kehadiran Rapor | SIM-AHIBS" },
       {
         property: "og:description",
-        content: "Rekap kehadiran semester resmi yang diisi wali kelas dan langsung digunakan pada rapor murid.",
+        content: "Rekap kehadiran dan catatan individual per semester yang diisi wali kelas dan langsung digunakan pada rapor murid.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -78,15 +90,34 @@ function ReportAttendancePage() {
   const queryClient = useQueryClient();
   const fetchWorkspace = useServerFn(getReportAttendanceWorkspace);
   const saveValue = useServerFn(saveReportAttendanceValue);
+  const saveNote = useServerFn(saveReportHomeroomNote);
 
   const [selectedClass, setSelectedClass] = useState("");
   const [semester, setSemester] = useState("1");
   const [academicYear, setAcademicYear] = useState("2026/2027");
   const [localValues, setLocalValues] = useState<Record<string, ReportAttendanceCounts>>({});
+  const [localNotes, setLocalNotes] = useState<Record<string, string>>({});
+  const [noteStudentId, setNoteStudentId] = useState<string | null>(null);
   const valuesRef = useRef(localValues);
+  const notesRef = useRef(localNotes);
 
-  const autosave = useAutosaveQueue<Parameters<typeof saveValue>[0]>(async (payload) => {
-    await saveValue(payload);
+  type SavePayload = {
+    data: {
+      student_id: string;
+      class_name: string;
+      academic_year: string;
+      semester: "1" | "2";
+    } & (
+      | { field: ReportAttendanceField; value: number | null }
+      | { note: string }
+    );
+  };
+  const autosave = useAutosaveQueue<SavePayload>(async (payload) => {
+    if ("field" in payload.data) {
+      await saveValue(payload);
+    } else {
+      await saveNote(payload);
+    }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["report-card-pondok"] }),
       queryClient.invalidateQueries({ queryKey: ["report-card-dinas"] }),
@@ -119,6 +150,11 @@ function ReportAttendancePage() {
     ) as Record<string, ReportAttendanceCounts>;
     valuesRef.current = initial;
     setLocalValues(initial);
+    const initialNotes = Object.fromEntries(
+      data.students.map((student: any) => [student.id, student.homeroomNote ?? ""]),
+    ) as Record<string, string>;
+    notesRef.current = initialNotes;
+    setLocalNotes(initialNotes);
     // Hanya menyegarkan isian setelah data kelas/periode benar-benar berubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceQuery.data, selectedClass]);
@@ -151,7 +187,25 @@ function ReportAttendancePage() {
     });
   };
 
+  const updateNote = (studentId: string, note: string) => {
+    if (!selectedClass) return;
+    notesRef.current = { ...notesRef.current, [studentId]: note };
+    setLocalNotes(notesRef.current);
+    autosave.enqueue(`note:${studentId}`, {
+      data: {
+        student_id: studentId,
+        class_name: selectedClass,
+        academic_year: academicYear,
+        semester: semester as "1" | "2",
+        note,
+      },
+    });
+  };
+
   const students = workspaceQuery.data?.students ?? [];
+  const noteStudent = students.find((student: any) => student.id === noteStudentId);
+  const noteStudentName = noteStudent?.name || noteStudent?.display_name || "Murid";
+  const currentNote = noteStudentId ? (localNotes[noteStudentId] ?? "") : "";
   const classOptions = workspaceQuery.data?.classes ?? [];
   const completeCount = students.filter((student: any) =>
     isReportAttendanceComplete(localValues[student.id] ?? student.attendance),
@@ -172,7 +226,7 @@ function ReportAttendancePage() {
             <p className="mb-1 text-xs font-bold uppercase text-accent">Presensi</p>
             <h1 className="text-2xl font-extrabold text-foreground">Kehadiran Rapor</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Isi jumlah hari Sakit, Izin, dan Alfa setiap murid. Rekap manual ini menjadi acuan resmi pada rapor.
+              Isi jumlah hari Sakit, Izin, Alfa, dan catatan individual setiap murid. Data per semester ini menjadi acuan resmi pada rapor.
             </p>
           </div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
@@ -185,8 +239,8 @@ function ReportAttendancePage() {
           <ClipboardCheck />
           <AlertTitle>Penyimpanan otomatis</AlertTitle>
           <AlertDescription>
-            Angka tersimpan setelah Anda berhenti mengetik atau berpindah halaman. Kolom kosong berarti belum diisi;
-            isi angka 0 jika murid memang tidak pernah tidak hadir. Presensi digital tidak dijumlahkan ke rekap ini.
+            Kehadiran dan catatan tersimpan setelah Anda berhenti mengetik atau berpindah halaman. Kolom angka kosong berarti
+            belum diisi; isi 0 jika murid memang tidak pernah tidak hadir. Catatan hanya diisi bila diperlukan untuk murid tersebut.
           </AlertDescription>
         </Alert>
 
@@ -287,7 +341,7 @@ function ReportAttendancePage() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <Table className="min-w-[720px]">
+                <Table className="min-w-[900px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-12 pl-6">No.</TableHead>
@@ -295,13 +349,14 @@ function ReportAttendancePage() {
                       {FIELDS.map((field) => (
                         <TableHead key={field.key} className="w-32 text-center">{field.label}</TableHead>
                       ))}
+                      <TableHead className="w-44 text-center">Catatan Wali Kelas</TableHead>
                       <TableHead className="w-36 pr-6 text-center">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {students.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="p-10 text-center text-muted-foreground">
+                        <TableCell colSpan={7} className="p-10 text-center text-muted-foreground">
                           Belum ada murid aktif pada kelas ini.
                         </TableCell>
                       </TableRow>
@@ -330,6 +385,19 @@ function ReportAttendancePage() {
                               />
                             </TableCell>
                           ))}
+                          <TableCell className="px-3 text-center">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={normalizeHomeroomNote(localNotes[student.id]) ? "secondary" : "outline"}
+                              className="w-36"
+                              aria-label={`Catatan wali kelas untuk ${student.name || student.display_name || "murid"}`}
+                              onClick={() => setNoteStudentId(student.id)}
+                            >
+                              <MessageSquareText />
+                              {normalizeHomeroomNote(localNotes[student.id]) ? "Ubah catatan" : "Isi catatan"}
+                            </Button>
+                          </TableCell>
                           <TableCell className="pr-6 text-center">
                             <Badge variant={complete ? "secondary" : "outline"}>
                               {complete ? "Lengkap" : "Belum lengkap"}
@@ -344,6 +412,56 @@ function ReportAttendancePage() {
             </CardContent>
           </Card>
         )}
+
+        <Dialog
+          open={Boolean(noteStudent)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setNoteStudentId(null);
+              void autosave.flush().catch(() => {});
+            }
+          }}
+        >
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Catatan Wali Kelas</DialogTitle>
+              <DialogDescription>
+                Catatan khusus untuk {noteStudentName} pada Semester {semester} Tahun Ajaran {academicYear}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="homeroom-report-note">Catatan untuk {noteStudentName}</Label>
+              <Textarea
+                id="homeroom-report-note"
+                rows={8}
+                maxLength={HOMEROOM_NOTE_MAX_LENGTH}
+                value={currentNote}
+                placeholder="Tulis capaian, perkembangan, atau motivasi khusus untuk murid ini…"
+                onChange={(event) => {
+                  if (noteStudentId) updateNote(noteStudentId, event.target.value);
+                }}
+              />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground">
+                  {currentNote.length}/{HOMEROOM_NOTE_MAX_LENGTH} karakter · tersimpan otomatis
+                </p>
+                <Button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await autosave.flush();
+                      setNoteStudentId(null);
+                    } catch {
+                      // Jendela tetap terbuka agar catatan yang gagal tidak hilang.
+                    }
+                  }}
+                >
+                  Selesai
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </AppShell>
   );

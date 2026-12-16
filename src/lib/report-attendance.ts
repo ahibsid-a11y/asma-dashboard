@@ -33,3 +33,15 @@ export function isReportAttendanceComplete(value?: Partial<ReportAttendanceCount
 export function formatReportAttendanceValue(value: number | null | undefined) {
   return value == null ? "Belum diisi" : `${value} hari`;
 }
+
+export const HOMEROOM_NOTE_MAX_LENGTH = 2000;
+
+/** Catatan kosong tidak diisi dengan kalimat contoh atau catatan murid lain. */
+export function normalizeHomeroomNote(value: string | null | undefined): string | null {
+  const note = value?.trim() ?? "";
+  return note || null;
+}
+
+export function formatHomeroomNote(value: string | null | undefined): string {
+  return normalizeHomeroomNote(value) ?? "Belum ada catatan wali kelas.";
+}

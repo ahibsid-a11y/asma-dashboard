@@ -1184,17 +1184,20 @@ export const getMyGrades = createServerFn({ method: "POST" })
 // HELPER: Resolve attendance data for a student within a semester
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function resolveAttendance(supabaseAdmin: any, studentId: string, semester: string, academicYear: string) {
+async function resolveReportSummary(supabaseAdmin: any, studentId: string, semester: string, academicYear: string) {
   const { data, error } = await (supabaseAdmin as any)
     .from("report_attendance_summaries")
-    .select("sakit,izin,alpa")
+    .select("sakit,izin,alpa,homeroom_note")
     .eq("student_id", studentId)
     .eq("semester", semester)
     .eq("academic_year", academicYear)
     .maybeSingle();
 
-  if (error) throw new Error("Rekap kehadiran rapor belum dapat dimuat. Silakan coba kembali.");
-  return officialReportAttendance(data);
+  if (error) throw new Error("Rekap kehadiran dan catatan rapor belum dapat dimuat. Silakan coba kembali.");
+  return {
+    attendance: officialReportAttendance(data),
+    homeroomNote: data?.homeroom_note ?? null,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1309,7 +1312,7 @@ export const getReportCardPondok = createServerFn({ method: "POST" })
     }
 
     // 6. Kehadiran
-    const attendance = await resolveAttendance(supabaseAdmin, data.student_id, data.semester, data.academic_year);
+    const { attendance, homeroomNote } = await resolveReportSummary(supabaseAdmin, data.student_id, data.semester, data.academic_year);
 
     // 7. Wali Kelas & Kepala Sekolah dari DB
     const signatures = await resolveReportSignatures(supabaseAdmin, data.student_id);
@@ -1340,6 +1343,7 @@ export const getReportCardPondok = createServerFn({ method: "POST" })
       groupedSubjects: grouped,
       ranking,
       attendance,
+      homeroomNote,
       signatures,
     };
   });
@@ -1433,7 +1437,7 @@ export const getReportCardDinas = createServerFn({ method: "POST" })
     const ekstrakurikuler = await getStudentReportEkskulGrades(data.student_id, data.semester, data.academic_year);
 
     // 10. Kehadiran
-    const attendance = await resolveAttendance(supabaseAdmin, data.student_id, data.semester, data.academic_year);
+    const { attendance, homeroomNote } = await resolveReportSummary(supabaseAdmin, data.student_id, data.semester, data.academic_year);
 
     // 11. Tanda Tangan
     const signatures = await resolveReportSignatures(supabaseAdmin, data.student_id);
@@ -1458,6 +1462,7 @@ export const getReportCardDinas = createServerFn({ method: "POST" })
       kokurikuler: [],
       ekstrakurikuler,
       attendance,
+      homeroomNote,
       signatures,
     };
   });
@@ -1574,7 +1579,7 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
     const signatures = await resolveReportSignatures(supabase, data.student_id);
 
     // 9. Kehadiran
-    const attendance = await resolveAttendance(supabase, data.student_id, data.semester, data.academic_year);
+    const { attendance } = await resolveReportSummary(supabase, data.student_id, data.semester, data.academic_year);
 
     // 10. Musyrif info from dorm (only name & NIY after authorization above)
     let musyrifName = "Musyrif Asrama";

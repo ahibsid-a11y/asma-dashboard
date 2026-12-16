@@ -17,6 +17,7 @@
 - [x] Input Nilai: ekspor lembar nilai ke Excel (santri + kolom TP + STS/SAS terisi) dan impor kembali dengan pratinjau; hanya sel terisi yang menimpa, nilai lama yang tidak disentuh tetap; 5 tes lulus; diuji admin — unduh nilai-Bahasa-Indonesia-Kelas-7A-smt1.xlsx dan pratinjau impor 19 baris valid.
 # Kehadiran rapor
 - [x] Tambahkan rekap manual Sakit/Izin/Alfa per murid, kelas, tahun ajaran, dan semester; wali kelas mengisi kelasnya, pimpinan/admin semua kelas, autosave, dan rapor memakai rekap manual tanpa mengubah presensi digital. Dua puluh tiga tes lulus; autosave setelah pindah halaman, nilai 2/1/0 pada Pondok/Dinas, kondisi kosong, dan tampilan sempit diuji; data pengujian dibersihkan.
+- [x] Tambahkan catatan wali kelas individual per murid/periode pada Kehadiran Rapor dengan autosave dan hak akses kelas yang sama; Rapor Dinas/Pondok memakai catatan tersimpan tanpa mengubah nilai atau kehadiran. Dua puluh tujuh tes lulus; penyimpanan setelah muat ulang, kedua rapor, layar sempit, dan pemeliharaan kehadiran 2/1/0 diuji dengan data uji yang telah dibersihkan.
 # Penyesuaian rapor Dinas/Pondok
 - [x] Sesuaikan judul, tahun ajaran, kolom, Kokurikuler, logo kiri Pondok dan panduan cetak tanpa header/footer.
 - [x] Tampilkan tertinggi/terendah dari isi TP; bila belum dinilai tampilkan keterangan belum tersedia; pertahankan tanggal tanda tangan dan semua data.

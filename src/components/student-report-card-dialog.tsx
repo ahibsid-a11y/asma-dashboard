@@ -28,7 +28,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
 import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
 import { formatPondokRank, pondokRankingNote } from "@/lib/pondok-ranking";
-import { formatReportAttendanceValue, type ReportAttendanceCounts } from "@/lib/report-attendance";
+import {
+  formatHomeroomNote,
+  formatReportAttendanceValue,
+  normalizeHomeroomNote,
+  type ReportAttendanceCounts,
+} from "@/lib/report-attendance";
 import foundationLogo from "@/assets/yayasan-alhanif.png.asset.json";
 import {
   getReportCardPondok,
@@ -463,6 +468,23 @@ function AttendanceTable({ attendance }: { attendance: ReportAttendanceCounts })
   );
 }
 
+function HomeroomNotePanel({ note }: { note: string | null | undefined }) {
+  const savedNote = normalizeHomeroomNote(note);
+  return (
+    <div className="md:col-span-2 border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">
+      <div className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 px-3 py-1.5 font-bold uppercase border-b border-slate-300 dark:border-slate-700 print:border-black text-xs">
+        Catatan Wali Kelas
+      </div>
+      <div
+        data-testid="homeroom-report-note"
+        className={`p-3 text-slate-700 dark:text-slate-300 print:text-black flex-1 flex items-center text-xs whitespace-pre-wrap ${savedNote ? "" : "italic text-slate-400"}`}
+      >
+        {formatHomeroomNote(note)}
+      </div>
+    </div>
+  );
+}
+
 // ──────────────────────────────────────────────────────────────
 // Shared: Signature Block
 // ──────────────────────────────────────────────────────────────
@@ -752,15 +774,7 @@ function RaporPondok({ data }: { data: any }) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
         <AttendanceTable attendance={data.attendance} />
-        <div className="md:col-span-2 border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">
-          <div className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 px-3 py-1.5 font-bold uppercase border-b border-slate-300 dark:border-slate-700 print:border-black text-xs">
-            Catatan & Motivasi Wali Kelas
-          </div>
-          <div className="p-3 text-slate-700 dark:text-slate-300 print:text-black italic flex-1 flex items-center text-xs">
-            "Alhamdulillah ananda menunjukkan perkembangan adab dan kedisiplinan belajar yang baik di pesantren.
-            Terus tingkatkan muraja'ah Al-Qur'an, pemahaman diniyyah, serta konsistensi belajar."
-          </div>
-        </div>
+        <HomeroomNotePanel note={data.homeroomNote} />
       </div>
 
       {/* Tanda Tangan */}
@@ -853,14 +867,7 @@ function RaporDinas({ data }: { data: any }) {
       {/* Kehadiran */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
         <AttendanceTable attendance={data.attendance} />
-        <div className="md:col-span-2 border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">
-          <div className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 px-3 py-1.5 font-bold uppercase border-b border-slate-300 dark:border-slate-700 print:border-black text-xs">
-            Catatan Wali Kelas
-          </div>
-          <div className="p-3 text-slate-700 dark:text-slate-300 print:text-black italic flex-1 flex items-center text-xs">
-            "Alhamdulillah ananda menunjukkan perkembangan yang baik dalam aspek akademik, kepribadian, dan adab selama semester ini."
-          </div>
-        </div>
+        <HomeroomNotePanel note={data.homeroomNote} />
       </div>
 
       <SignatureBlock signatures={data.signatures} studentClass={data.student.class || "-"} />

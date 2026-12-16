@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  formatHomeroomNote,
   formatReportAttendanceValue,
   isReportAttendanceComplete,
+  normalizeHomeroomNote,
   officialReportAttendance,
   parseReportAttendanceInput,
 } from "./report-attendance";
@@ -42,5 +44,22 @@ describe("rekap kehadiran manual rapor", () => {
   it("menandai lengkap hanya jika ketiga kolom sudah diisi", () => {
     assert.equal(isReportAttendanceComplete({ sakit: 0, izin: 0, alpa: 0 }), true);
     assert.equal(isReportAttendanceComplete({ sakit: 0, izin: null, alpa: 0 }), false);
+  });
+});
+
+describe("catatan wali kelas per murid", () => {
+  it("mempertahankan catatan setiap murid tanpa memakai catatan murid lain", () => {
+    const firstStudent = normalizeHomeroomNote("  Terus tingkatkan disiplin belajar.  ");
+    const secondStudent = normalizeHomeroomNote("Pertahankan adab dan semangat murajaah.");
+
+    assert.equal(firstStudent, "Terus tingkatkan disiplin belajar.");
+    assert.equal(secondStudent, "Pertahankan adab dan semangat murajaah.");
+    assert.notEqual(firstStudent, secondStudent);
+  });
+
+  it("menyimpan isian kosong sebagai belum ada catatan, bukan kalimat contoh", () => {
+    assert.equal(normalizeHomeroomNote("   "), null);
+    assert.equal(normalizeHomeroomNote(null), null);
+    assert.equal(formatHomeroomNote(null), "Belum ada catatan wali kelas.");
   });
 });

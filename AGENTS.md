@@ -19,5 +19,6 @@
 - Academic report competency text is derived client-safely from assessed TP descriptions, including combined Dinas subjects; never rewrite saved summaries or invent missing TP content for presentation changes.
 - Report print margin boxes use non-empty blanks to suppress Chromium's automatic date/title/URL while a bottom-center page counter retains pagination; verify with browser headers enabled as well as disabled.
 - Official report attendance comes from manual per-student semester summaries authorized by homeroom class assignments or leadership roles; field-level autosaves preserve other values, null means unfilled, and digital attendance remains separate comparison data.
+- Homeroom report notes use the same student/period summary and authorization as manual attendance; note-only upserts preserve attendance and grades, and Dinas/Pondok render the saved individual note or an explicit empty state instead of shared sample text.
 - KKM editing uses the existing authenticated subject update with only ID and KKM; invalidate academic and report caches without rewriting grades or class assignments.
 - Pondok ranking uses a student-authorized aggregate RPC over assigned active class subjects and the chosen year/semester; return only the target total/top-ten competition rank, postpone incomplete class rankings, and never expose peer grades or rewrite scores.
