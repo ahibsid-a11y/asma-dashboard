@@ -718,6 +718,30 @@ function InputMutabaahPage() {
                                   }
                                 }}
                               />
+                              <Label htmlFor={`edit-activity-category-${act.id}`}>Kategori kegiatan</Label>
+                              <Select
+                                value={editingActivity.category}
+                                onValueChange={(category) => {
+                                  const updated = { ...editingActivity, category };
+                                  setEditingActivity(updated);
+                                  if (updated.title.trim().length >= 2) {
+                                    activityAutosave.enqueue(act.id, { id: act.id, title: updated.title.trim(), category });
+                                  }
+                                }}
+                              >
+                                <SelectTrigger id={`edit-activity-category-${act.id}`} className="w-full min-w-0">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Ibadah">Ibadah</SelectItem>
+                                  <SelectItem value="Tahfiz">Tahfiz</SelectItem>
+                                  <SelectItem value="Kedisiplinan">Kedisiplinan</SelectItem>
+                                  <SelectItem value="Bahasa">Bahasa</SelectItem>
+                                  <SelectItem value="Akademik">Akademik</SelectItem>
+                                  <SelectItem value="Akhlak">Akhlak</SelectItem>
+                                  <SelectItem value="Sunnah">Sunnah</SelectItem>
+                                </SelectContent>
+                              </Select>
                               <p role="status" className="text-muted-foreground">
                                 {editingActivity.title.trim().length < 2 ? "Nama kegiatan minimal 2 karakter" : activityAutosave.status === "saved" ? "Tersimpan otomatis" : activityAutosave.status === "error" ? "Belum tersimpan, klik Selesai Edit untuk mencoba lagi" : "Menyimpan perubahan…"}
                               </p>
