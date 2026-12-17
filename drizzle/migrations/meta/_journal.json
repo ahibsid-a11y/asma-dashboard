@@ -64,6 +64,13 @@
       "when": 1797404666203,
       "tag": "0008_report_attendance_class_name_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797516761277,
+      "tag": "0009_recognize_additional_positions_for_reports",
+      "breakpoints": true
     }
   ]
 }
