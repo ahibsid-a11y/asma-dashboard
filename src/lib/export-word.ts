@@ -170,7 +170,7 @@ export async function exportReportToWord(
     }
     body {
       font-family: Arial, 'Segoe UI', Tahoma, sans-serif;
-      font-size: 12pt;
+      font-size: 11pt;
       line-height: 1.3;
       color: #000000;
       background: #ffffff;
@@ -187,7 +187,7 @@ export async function exportReportToWord(
     th, td {
       border: 1px solid #000000;
       padding: 3pt 4pt;
-      font-size: 12pt;
+      font-size: 11pt;
       color: #000000;
       vertical-align: top;
       overflow-wrap: break-word;
@@ -226,7 +226,7 @@ export async function exportReportToWord(
     .word-letterhead-center p { font-size: 9pt; }
     * { color: #000000; }
     .word-biodata { margin: 0 0 10pt 0; }
-    .word-biodata td { width: 50%; padding: 1.5pt 5pt; font-size: 12pt; }
+    .word-biodata td { width: 50%; padding: 1.5pt 5pt; font-size: 11pt; }
     
     .report-letterhead,
     .report-biodata,
