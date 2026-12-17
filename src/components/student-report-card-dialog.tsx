@@ -27,7 +27,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
 import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
-import { formatPondokRank, pondokRankingNote } from "@/lib/pondok-ranking";
+import { formatPondokRank } from "@/lib/pondok-ranking";
+import { cssStringLiteral, formatReportPersonName, reportFooterText } from "@/lib/report-names";
 import {
   formatHomeroomNote,
   formatReportAttendanceValue,
@@ -113,6 +114,29 @@ export function StudentReportCardDialog({
       document.body.classList.remove("report-dialog-open", "printing-report-active");
     };
   }, [open]);
+
+  // Footer cetak kiri: nama murid, kelas, tahun ajaran (nomor halaman di kanan diatur CSS).
+  const footerStudent = activeQuery.data?.student as
+    | { name?: string | null; display_name?: string | null; class?: string | null }
+    | undefined;
+  const footerText = footerStudent
+    ? reportFooterText({
+        name: footerStudent.name || footerStudent.display_name,
+        className: footerStudent.class,
+        academicYear,
+      })
+    : "";
+
+  useEffect(() => {
+    if (!open || !footerText) return;
+    const style = document.createElement("style");
+    style.setAttribute("data-report-print-footer", "");
+    style.textContent = `@media print { @page { @bottom-left { content: ${cssStringLiteral(footerText)}; } } }`;
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, [open, footerText]);
 
   const handlePrint = () => {
     if (!reportReady) return;
@@ -372,7 +396,7 @@ function KopSurat({
           <h2 className="text-base md:text-lg font-bold text-primary print:text-black leading-tight">
             {school.name || "SMPIT Putra Al-Hanif"}
           </h2>
-          <p className="text-[11px] md:text-xs text-slate-600 dark:text-slate-400 print:text-slate-600 mt-1 leading-snug">
+          <p className="report-address text-[11px] md:text-xs text-slate-600 dark:text-slate-400 print:text-slate-600 mt-1 leading-snug">
             NPSN: {school.npsn || "70045436"} • Terakreditasi {school.accreditation || "B"} • {school.address || "Jl. Pejaten, Link. Pejaten. Kel. Cikerai, Kec. Cibeber, Kota Cilegon, Banten 42422"}
           </p>
         </div>
@@ -388,7 +412,7 @@ function KopSurat({
       <div className="h-0.5 bg-slate-900 print:bg-black mt-0.5 mb-5" />
 
       <div className="text-center mb-5">
-        <h3 className="text-base md:text-lg font-black uppercase tracking-wide underline underline-offset-4">
+        <h3 className="report-title text-base md:text-lg font-black uppercase tracking-wide underline underline-offset-4">
           {subtitle}
         </h3>
       </div>
@@ -406,8 +430,8 @@ function BiodataGrid({ student, semester, academicYear }: { student: any; semest
     <div className="report-biodata grid grid-cols-2 gap-x-8 gap-y-1.5 text-xs md:text-sm mb-6 bg-slate-50/70 dark:bg-slate-900/40 print:bg-transparent p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 print:border-none print:p-0 print-section print-avoid-break">
       <div className="flex">
         <span className="w-32 font-semibold text-slate-600 dark:text-slate-400 print:text-black">Nama Santri</span>
-        <span className="font-bold text-slate-900 dark:text-white print:text-black uppercase">
-          : {student.name || student.display_name}
+        <span className="font-bold text-slate-900 dark:text-white print:text-black">
+          : {formatReportPersonName(student.name || student.display_name)}
         </span>
       </div>
       <div className="flex">
@@ -522,7 +546,7 @@ function SignatureBlock({
             <p className="font-medium text-slate-600 dark:text-slate-400 print:text-black">{extra.label}</p>
             <p className="font-medium text-slate-700 dark:text-slate-300 print:text-black">&nbsp;</p>
             <div className="h-20" />
-            <p className="font-bold uppercase underline">{extra.name}</p>
+            <p className="font-bold underline">{formatReportPersonName(extra.name)}</p>
             <p className="text-[10px] text-slate-500 print:text-black">NIY. {extra.niy}</p>
           </div>
         )}
@@ -531,7 +555,7 @@ function SignatureBlock({
           <p className="font-medium text-slate-600 dark:text-slate-400 print:text-black">Wali Kelas</p>
           <p className="font-medium text-slate-700 dark:text-slate-300 print:text-black">{studentClass?.replace(/^kelas\s*/i, "") ? `Kelas ${studentClass.replace(/^kelas\s*/i, "")}` : "Kelas -"}</p>
           <div className="h-20" />
-          <p className="font-bold uppercase underline">{signatures.homeroomTeacherName}</p>
+          <p className="font-bold underline">{formatReportPersonName(signatures.homeroomTeacherName)}</p>
           <p className="text-[10px] text-slate-500 print:text-black">NIY. {signatures.homeroomTeacherNiy}</p>
         </div>
 
@@ -539,7 +563,7 @@ function SignatureBlock({
           <p className="font-medium text-slate-600 dark:text-slate-400 print:text-black">Kepala Sekolah</p>
           <p className="font-medium text-slate-700 dark:text-slate-300 print:text-black">SMPIT Putra Al-Hanif</p>
           <div className="h-20" />
-          <p className="font-bold uppercase underline">{signatures.headmasterName}</p>
+          <p className="font-bold underline">{formatReportPersonName(signatures.headmasterName)}</p>
           <p className="text-[10px] text-slate-500 print:text-black">NIY. {signatures.headmasterNiy}</p>
         </div>
       </div>
@@ -599,7 +623,7 @@ function KesantrianSignatureBlock({
           <p className="font-medium text-slate-600 dark:text-slate-400 print:text-black">Musyrif Asrama</p>
           <p className="font-medium text-slate-700 dark:text-slate-300 print:text-black">&nbsp;</p>
           <div className="h-20" />
-          <p className="font-bold uppercase underline">{musyrif?.name || "Musyrif Asrama"}</p>
+          <p className="font-bold underline">{formatReportPersonName(musyrif?.name) || "Musyrif Asrama"}</p>
           <p className="text-[10px] text-slate-500 print:text-black">NIY. {musyrif?.niy || "-"}</p>
         </div>
 
@@ -607,7 +631,7 @@ function KesantrianSignatureBlock({
           <p className="font-medium text-slate-600 dark:text-slate-400 print:text-black">Kepala Kesantrian</p>
           <p className="font-medium text-slate-700 dark:text-slate-300 print:text-black">SMPIT Putra Al-Hanif</p>
           <div className="h-20" />
-          <p className="font-bold uppercase underline">{headKesantrian}</p>
+          <p className="font-bold underline">{formatReportPersonName(headKesantrian)}</p>
           <p className="text-[10px] text-slate-500 print:text-black">NIY. {headKesantrianNiy}</p>
         </div>
       </div>
@@ -770,7 +794,6 @@ function RaporPondok({ data }: { data: any }) {
             </tr>
           </tbody>
         </table>
-        <p className="mt-1 text-[10px] text-slate-600 dark:text-slate-400 print:text-black">{pondokRankingNote(data.ranking)}</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
         <AttendanceTable attendance={data.attendance} />
@@ -921,7 +944,7 @@ function RaporKesantrian({ data }: { data: any }) {
           </p>
         </div>
         <div className="text-center">
-          <div className={`text-3xl font-black ${getGradeColor(overallGrade)} px-4 py-2 rounded-lg print:bg-slate-200 print:text-black`}>
+          <div className={`report-big-grade text-3xl font-black ${getGradeColor(overallGrade)} px-4 py-2 rounded-lg print:bg-slate-200 print:text-black`}>
             {overallGrade}
           </div>
           <p className="text-xs font-semibold mt-1">{data.mutabaah.overallPercentage}% — {overallLabel}</p>
@@ -929,8 +952,8 @@ function RaporKesantrian({ data }: { data: any }) {
       </div>
 
       {/* Category Breakdown */}
-      <div className="mb-6 print-section print-avoid-break">
-        <h4 className="text-xs md:text-sm font-bold uppercase tracking-wide mb-2">Rincian Per Aspek Kehidupan Santri</h4>
+      <div className="mb-6 print-section">
+        <h4 className="text-xs md:text-sm font-bold uppercase tracking-wide mb-2 break-after-avoid">Rincian Per Aspek Kehidupan Santri</h4>
         <table className="w-full text-[11px] md:text-xs border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 text-center font-bold">
