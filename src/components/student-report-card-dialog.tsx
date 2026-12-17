@@ -779,24 +779,36 @@ function RaporPondok({ data }: { data: any }) {
       )}
 
       {/* Kehadiran & Catatan */}
-      <div className="mb-5 text-xs print-section print-avoid-break">
-        <table className="w-full border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
+      <div className="mb-3 text-xs print-section print-avoid-break">
+        <table data-testid="pondok-report-summary" className="w-full table-fixed border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
+          <colgroup>
+            <col style={{ width: "50%" }} />
+            <col style={{ width: "25%" }} />
+            <col style={{ width: "25%" }} />
+          </colgroup>
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200">
-              <th className="border border-slate-300 px-3 py-2 text-left dark:border-slate-700 print:border-black">Total Nilai Akhir</th>
-              <th className="border border-slate-300 px-3 py-2 text-left dark:border-slate-700 print:border-black">Peringkat</th>
+              <th className="border border-slate-300 px-3 py-1.5 text-left dark:border-slate-700 print:border-black">Ketidakhadiran</th>
+              <th className="border border-slate-300 px-3 py-1.5 text-center dark:border-slate-700 print:border-black">Peringkat</th>
+              <th className="border border-slate-300 px-3 py-1.5 text-center dark:border-slate-700 print:border-black">Total Nilai Akhir</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className="border border-slate-300 px-3 py-2 dark:border-slate-700 print:border-black">{data.ranking.total === null ? "Belum lengkap" : data.ranking.total}</td>
-              <td data-testid="pondok-class-rank" className="border border-slate-300 px-3 py-2 font-bold dark:border-slate-700 print:border-black">{formatPondokRank(data.ranking)}</td>
+              <td className="border border-slate-300 px-3 py-2 dark:border-slate-700 print:border-black">
+                <div className="space-y-1">
+                  <div className="flex justify-between gap-3"><span>Sakit</span><span className="font-semibold">{formatReportAttendanceValue(data.attendance.sakit)}</span></div>
+                  <div className="flex justify-between gap-3"><span>Izin</span><span className="font-semibold">{formatReportAttendanceValue(data.attendance.izin)}</span></div>
+                  <div className="flex justify-between gap-3"><span>Tanpa Keterangan</span><span className="font-semibold">{formatReportAttendanceValue(data.attendance.alpa)}</span></div>
+                </div>
+              </td>
+              <td data-testid="pondok-class-rank" className="border border-slate-300 px-3 py-2 text-center font-bold dark:border-slate-700 print:border-black">{formatPondokRank(data.ranking)}</td>
+              <td className="border border-slate-300 px-3 py-2 text-center dark:border-slate-700 print:border-black">{data.ranking.total === null ? "Belum lengkap" : data.ranking.total}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
-        <AttendanceTable attendance={data.attendance} />
+      <div className="mb-4 text-xs print-section print-avoid-break">
         <HomeroomNotePanel note={data.homeroomNote} />
       </div>
 
