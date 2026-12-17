@@ -28,6 +28,7 @@
 - [x] Periode Penilaian tidak dicantumkan (keputusan pengguna).
 
 # Penilaian Mutabaah sesuai kegiatan
+- [x] Status rentang tanggal per santri: pilih banyak kegiatan, lindungi status lama secara awal dan konfirmasi penggantian. Enam belas tes lulus; pilihan kegiatan, penolakan rentang terbalik, konfirmasi lalu batal, dan layar ponsel diuji tanpa menulis data asli. Penyimpanan rentang baru ke layanan belum diuji langsung.
 - [x] Status per kegiatan/tanggal: diikuti, tidak diikuti, tidak ada kegiatan, belum dinilai, sakit/izin/uzur dikecualikan; pertahankan riwayat lama.
 - [x] Samakan rumus rapor, input bulanan/harian, rekap dan tampilan santri; Excel mendukung pengecualian.
 - [x] Uji perhitungan, penyimpanan dan rapor tanpa mengubah catatan asli; 75 tes lulus, empat status bertahan setelah reload, agregasi SQL 1/2, Excel terunduh dan rapor terbuka. Empat catatan dan kegiatan uji dibersihkan.

@@ -44,6 +44,7 @@ import {
 } from "@/lib/mutabaah-excel";
 import { ASSESSMENT_LABELS, MUTABAAH_ASSESSMENTS, assessmentPatch, mutabaahAssessment, summarizeMutabaah, type MutabaahAssessment } from "@/lib/mutabaah-assessment";
 import { getMutabaahMonth, saveMutabaahCells } from "@/lib/mutabaah.functions";
+import { planMutabaahRange } from "@/lib/mutabaah-range";
 
 type CellWrite = {
   student_id: string;
@@ -84,7 +85,11 @@ export function MutabaahStudentMonth() {
   const [noteMode, setNoteMode] = useState(false);
   const [assessmentMode, setAssessmentMode] = useState(false);
   const [bulkState, setBulkState] = useState<MutabaahAssessment>("not_held");
-  const [confirm, setConfirm] = useState<{ title: string; text: string; run: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; text: string; button?: string; run: () => void } | null>(null);
+  const [rangeActivities, setRangeActivities] = useState<string[]>([]);
+  const [rangeStart, setRangeStart] = useState("1");
+  const [rangeEnd, setRangeEnd] = useState("1");
+  const [rangeOverwrite, setRangeOverwrite] = useState(false);
   const [noteTarget, setNoteTarget] = useState<{ activityId: string; title: string; day: number } | null>(null);
   const [noteText, setNoteText] = useState("");
   const [importPreview, setImportPreview] = useState<MutabaahImportResult | null>(null);
@@ -224,6 +229,27 @@ export function MutabaahStudentMonth() {
     apply(activityIds.flatMap((activityId) => dayList.filter((day) => day <= lastFillableDay).map((day) => ({
       student_id: student.id, activity_id: activityId, date: `${month}-${pad(day)}`, ...assessmentPatch(state),
     }))));
+  };
+
+  const applyRange = () => {
+    if (!student) return;
+    try {
+      const plan = planMutabaahRange({ studentId: student.id, month,
+        activityIds: rangeActivities.filter((id) => allActivityIds.includes(id)),
+        start: Number(rangeStart), end: Number(rangeEnd), lastFillableDay,
+        state: bulkState, overwrite: rangeOverwrite, cells });
+      if (!plan.updates.length) {
+        toast.info(`Tidak ada perubahan. ${plan.protectedCount} isian lama dilindungi.`);
+        return;
+      }
+      const run = () => {
+        apply(plan.updates);
+        toast.success(`${plan.updates.length} status diterapkan. ${plan.protectedCount} isian lama dilindungi.`);
+      };
+      if (plan.replacedCount) setConfirm({ title: "Ganti status yang sudah diisi?", button: "Ya, ganti status",
+        text: `${student.name}: ${plan.replacedCount} status lama akan diganti menjadi ${ASSESSMENT_LABELS[bulkState]} pada tanggal ${rangeStart}–${rangeEnd} ${monthLabel}. Keterangan sakit/izin/uzur tetap tersimpan.`, run });
+      else run();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Rentang tidak dapat diterapkan."); }
   };
 
   const openNote = (activityId: string, title: string, day: number) => {
@@ -394,6 +420,30 @@ export function MutabaahStudentMonth() {
                 </select>
                 <span>Tekan nomor tanggal untuk semua kegiatan hari itu, atau tombol Status di baris kegiatan untuk sebulan.</span>
               </div>
+              <div className="space-y-3 border-t border-border pt-3">
+                <p className="font-semibold text-foreground">Atur Status Rentang Tanggal</p>
+                <p>Hanya untuk {student?.name ?? "santri yang dipilih"}, bulan {monthLabel}. Pilih kegiatan dan tanggal, lalu terapkan sekali.</p>
+                <fieldset className="space-y-2">
+                  <legend className="font-medium">Kegiatan yang diatur</legend>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setRangeActivities(allActivityIds)}>Pilih semua kegiatan</Button>
+                    <Button size="sm" variant="outline" onClick={() => setRangeActivities([])}>Kosongkan pilihan kegiatan</Button>
+                  </div>
+                  <div className="grid max-h-48 gap-2 overflow-y-auto rounded border border-border bg-background p-2 sm:grid-cols-2">
+                    {activities.map((activity) => <label key={activity.id} className="flex min-w-0 items-start gap-2">
+                      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={rangeActivities.includes(activity.id)} onChange={(e) => setRangeActivities((previous) => e.target.checked ? [...previous, activity.id] : previous.filter((id) => id !== activity.id))} />
+                      <span className="min-w-0 break-words">{activity.title}</span>
+                    </label>)}
+                  </div>
+                </fieldset>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1"><Label htmlFor="mutabaah-range-start">Tanggal mulai</Label><Input id="mutabaah-range-start" type="number" min={1} max={lastFillableDay} value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} /></div>
+                  <div className="space-y-1"><Label htmlFor="mutabaah-range-end">Tanggal akhir</Label><Input id="mutabaah-range-end" type="number" min={1} max={lastFillableDay} value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} /></div>
+                </div>
+                <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={rangeOverwrite} onChange={(e) => setRangeOverwrite(e.target.checked)} /><span>Ganti juga status yang sudah diisi (memerlukan konfirmasi)</span></label>
+                <p>Secara awal hanya isian belum dinilai yang berubah. Keterangan tetap disimpan. Tanggal setelah {lastFillableDay || "hari ini"} tidak dapat diisi.</p>
+                <Button size="sm" disabled={!student || !rangeActivities.length || !lastFillableDay} onClick={applyRange}>Terapkan rentang tanggal</Button>
+              </div>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -539,7 +589,7 @@ export function MutabaahStudentMonth() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>Batal</Button>
-            <Button variant="destructive" onClick={() => { confirm?.run(); setConfirm(null); }}>Ya, hapus centang</Button>
+            <Button variant="destructive" onClick={() => { confirm?.run(); setConfirm(null); }}>{confirm?.button ?? "Ya, hapus centang"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
