@@ -160,10 +160,10 @@
   }
 }
 
-/* Ukuran huruf isi rapor: 11pt pada tampilan, cetak, dan PDF; kop surat punya ukurannya sendiri */
+/* Ukuran huruf isi rapor: 10pt pada tampilan, cetak, dan PDF; kop surat punya ukurannya sendiri */
 .report-document,
 .report-document * {
-  font-size: 11pt;
+  font-size: 10pt;
   line-height: 1.3;
 }
 .report-document .report-letterhead h1 { font-size: 16pt; line-height: 1.15; }
@@ -176,7 +176,7 @@
 @media print {
   @page {
     size: 215mm 330mm; /* Format F4 / Folio (215 x 330 mm) */
-    margin: 12mm;
+    margin: 12mm 10mm;
 
     /* A non-empty blank overrides Chromium's automatic date/title/URL margin content. */
     @top-left { content: " "; }
@@ -318,7 +318,7 @@
   }
 
   .report-document {
-    width: 191mm !important;
+    width: 195mm !important;
     min-width: 0 !important;
     box-sizing: border-box !important;
     font-family: Arial, sans-serif !important;

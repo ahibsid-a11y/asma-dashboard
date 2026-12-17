@@ -133,8 +133,8 @@ export async function exportReportToWord(
 
   const paperConfig =
     options.paperSize === "A4"
-      ? { width: "210mm", height: "297mm", margin: "15mm" }
-      : { width: "215mm", height: "330mm", margin: "12mm" }; // F4 Folio
+      ? { width: "210mm", height: "297mm", margin: "15mm 10mm" }
+      : { width: "215mm", height: "330mm", margin: "12mm 10mm" }; // F4 Folio
 
   const title = options.title || "Rapor Santri";
   const fileName = (options.fileName || "Rapor_Santri").endsWith(".doc")
@@ -170,7 +170,7 @@ export async function exportReportToWord(
     }
     body {
       font-family: Arial, 'Segoe UI', Tahoma, sans-serif;
-      font-size: 11pt;
+      font-size: 10pt;
       line-height: 1.3;
       color: #000000;
       background: #ffffff;
@@ -187,7 +187,7 @@ export async function exportReportToWord(
     th, td {
       border: 1px solid #000000;
       padding: 3pt 4pt;
-      font-size: 11pt;
+      font-size: 10pt;
       color: #000000;
       vertical-align: top;
       overflow-wrap: break-word;
@@ -226,7 +226,7 @@ export async function exportReportToWord(
     .word-letterhead-center p { font-size: 9pt; }
     * { color: #000000; }
     .word-biodata { margin: 0 0 10pt 0; }
-    .word-biodata td { width: 50%; padding: 1.5pt 5pt; font-size: 11pt; }
+    .word-biodata td { width: 50%; padding: 1.5pt 5pt; font-size: 10pt; }
     
     .report-letterhead,
     .report-biodata,
