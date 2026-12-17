@@ -43,15 +43,15 @@ export function ibadahGroupOf(title: string): string {
 
 /**
  * @param completed jumlah hari terlaksana per id kegiatan
- * @param totalDays jumlah hari yang memiliki catatan; 0 berarti belum ada data
+ * @param assessed jumlah kesempatan yang sudah dinilai per id kegiatan (diikuti/tidak diikuti saja)
  */
 export function buildKesantrianReport(
   activities: KesantrianActivity[],
   completed: Record<string, number>,
-  totalDays: number,
+  assessed: Record<string, number>,
 ): { groups: KesantrianGroup[]; overall: KesantrianGrade | null } {
   const gradeFor = (acts: KesantrianActivity[]): KesantrianGrade | null => {
-    const expected = acts.length * totalDays;
+    const expected = acts.reduce((sum, a) => sum + (assessed[a.id] ?? 0), 0);
     if (expected <= 0) return null;
     const done = acts.reduce((sum, a) => sum + (completed[a.id] ?? 0), 0);
     return kesantrianGrade(Math.round((done / expected) * 100));

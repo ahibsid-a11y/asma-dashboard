@@ -1,0 +1,3 @@
+ALTER TABLE public.mutabaah_records DROP CONSTRAINT mutabaah_records_assessment_status_check;
+ALTER TABLE public.mutabaah_records ADD CONSTRAINT mutabaah_records_assessment_status_check CHECK (assessment_status IN ('completed','missed','not_held','unassessed','excused'));
+COMMENT ON COLUMN public.mutabaah_records.assessment_status IS 'Explicit assessment: completed/missed count; not_held/unassessed/excused are excluded. NULL retains legacy ticks as completed, legacy blanks as unassessed. Excused includes sick, permission and uzur. Preserve original ticks and notes.';

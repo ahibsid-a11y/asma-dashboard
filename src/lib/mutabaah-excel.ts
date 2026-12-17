@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { assessmentPatch, mutabaahAssessment, type MutabaahAssessment } from "./mutabaah-assessment";
 
 /**
  * Ekspor/impor Mutaba'ah bulanan via Excel: satu berkas per bulan, satu lembar per santri.
@@ -17,14 +18,15 @@ export interface MutabaahExcelActivity {
   title: string;
 }
 
-export type MutabaahCells = Record<string, { s: boolean; n: string | null }>;
+export type MutabaahCells = Record<string, { s: boolean; n: string | null; a?: string | null }>;
 export type MutabaahSheet = { name: string; rows: unknown[][] };
 
 export interface MutabaahCellChange {
   student_id: string;
   activity_id: string;
   date: string;
-  status: boolean;
+  status?: boolean;
+  assessment_status?: MutabaahAssessment;
 }
 
 export const mutabaahCellKey = (studentId: string, activityId: string, day: number) =>
@@ -64,7 +66,11 @@ export function buildMutabaahSheets(
       ["Kegiatan", ...Array.from({ length: days }, (_, i) => i + 1)],
       ...activities.map((a) => [
         a.title,
-        ...Array.from({ length: days }, (_, i) => (cells[mutabaahCellKey(s.id, a.id, i + 1)]?.s ? "v" : "")),
+        ...Array.from({ length: days }, (_, i) => {
+          const cell = cells[mutabaahCellKey(s.id, a.id, i + 1)];
+          const state = mutabaahAssessment({ status: cell?.s, assessment_status: cell?.a });
+          return state === "completed" ? "v" : state === "missed" ? "-" : state === "not_held" ? "T" : state === "excused" ? "U" : "";
+        }),
       ]),
     ];
     return { name, rows };
@@ -85,7 +91,7 @@ export function downloadMutabaahExcel(
     ["Bulan", month],
     [""],
     ["1.", 'Setiap santri memiliki satu lembar. Isi "v" pada tanggal kegiatan yang terlaksana.'],
-    ["2.", 'Isi "-" bila ingin menghapus centang yang sudah tersimpan.'],
+    ["2.", 'Isi "-" = tidak diikuti, "T" = tidak ada kegiatan, "U" = sakit/izin/uzur, "?" = belum dinilai. T/U/? tidak mengurangi nilai.'],
     ["3.", "Sel yang dibiarkan kosong TIDAK mengubah data yang sudah tersimpan."],
     ["4.", "Jangan mengubah baris Nama, NISN/NIS, Bulan, Kode, dan nama kegiatan."],
     ["5.", "Simpan tetap berformat .xlsx lalu unggah lewat tombol Impor Excel pada bulan yang sama."],
@@ -114,7 +120,7 @@ export async function readMutabaahWorkbook(file: File): Promise<MutabaahSheet[]>
 
 export interface MutabaahImportResult {
   changes: MutabaahCellChange[];
-  perStudent: { studentId: string; name: string; checked: number; unchecked: number }[];
+  perStudent: { studentId: string; name: string; checked: number; unchecked: number; excluded?: number }[];
   warnings: string[];
 }
 
@@ -171,6 +177,7 @@ export function parseMutabaahSheets(
 
     let checked = 0;
     let unchecked = 0;
+    let excluded = 0;
     const seenActivities = new Set<string>();
     for (const row of sheet.rows.slice(headerIdx + 1)) {
       const title = norm(row[0]);
@@ -185,28 +192,22 @@ export function parseMutabaahSheets(
       for (const { col, day } of dayCols) {
         const mark = norm(row[col]);
         if (!mark) continue;
-        const status = TRUE_MARKS.has(mark) ? true : FALSE_MARKS.has(mark) ? false : null;
-        if (status === null) {
-          unknownMarks += 1;
-          continue;
-        }
-        const current = Boolean(ctx.cells[mutabaahCellKey(student.id, activity.id, day)]?.s);
-        if (current === status) continue;
-        result.changes.push({
-          student_id: student.id,
-          activity_id: activity.id,
-          date: `${ctx.month}-${pad(day)}`,
-          status,
-        });
-        if (status) checked += 1;
-        else unchecked += 1;
+        const state: MutabaahAssessment | null = TRUE_MARKS.has(mark) ? "completed" : FALSE_MARKS.has(mark) ? "missed" : mark === "t" ? "not_held" : mark === "u" ? "excused" : mark === "?" ? "unassessed" : null;
+        if (state === null) { unknownMarks += 1; continue; }
+        const cell = ctx.cells[mutabaahCellKey(student.id, activity.id, day)];
+        const current = mutabaahAssessment({ status: cell?.s, assessment_status: cell?.a });
+        if (current === state) continue;
+        result.changes.push({ student_id: student.id, activity_id: activity.id, date: `${ctx.month}-${pad(day)}`, ...assessmentPatch(state) });
+        if (state === "completed") checked++;
+        else if (state === "missed") unchecked++;
+        else excluded++;
       }
     }
-    result.perStudent.push({ studentId: student.id, name: student.name, checked, unchecked });
+    result.perStudent.push({ studentId: student.id, name: student.name, checked, unchecked, excluded });
   }
 
   if (unknownMarks > 0) {
-    result.warnings.push(`${unknownMarks} sel berisi tanda selain "v" atau "-" dan tidak diubah.`);
+    result.warnings.push(`${unknownMarks} sel berisi tanda selain "v", "-", "T", "U", atau "?" dan tidak diubah.`);
   }
   return result;
 }

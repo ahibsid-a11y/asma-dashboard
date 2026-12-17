@@ -30,7 +30,7 @@ describe("Rapor Kesantrian", () => {
       { id: "4", title: "Halaqoh tahfiz bada subuh", category: "Tahfiz" },
       { id: "5", title: "Halaqoh tahfiz bada maghrib", category: "Tahfiz" },
     ];
-    const report = buildKesantrianReport(activities, { "1": 10, "2": 8, "3": 5, "4": 10, "5": 0 }, 10);
+    const report = buildKesantrianReport(activities, { "1": 10, "2": 8, "3": 5, "4": 10, "5": 0 }, { "1": 10, "2": 10, "3": 10, "4": 10, "5": 10 });
     assert.deepEqual(
       report.groups[0]!.items.map((i) => [i.name, i.grade?.grade]),
       [
@@ -46,7 +46,7 @@ describe("Rapor Kesantrian", () => {
   });
 
   it("tanpa catatan mutaba'ah tidak diberi nilai karangan", () => {
-    const report = buildKesantrianReport([{ id: "1", title: "Zikir pagi", category: "Ibadah" }], {}, 0);
+    const report = buildKesantrianReport([{ id: "1", title: "Zikir pagi", category: "Ibadah" }], {}, {});
     assert.equal(report.overall, null);
     assert.equal(report.groups[0]!.items[0]!.grade, null);
   });

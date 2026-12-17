@@ -1199,6 +1199,7 @@ export type Database = {
       mutabaah_records: {
         Row: {
           activity_id: string
+          assessment_status: string | null
           created_at: string
           date: string
           id: string
@@ -1211,6 +1212,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activity_id: string
+          assessment_status?: string | null
           created_at?: string
           date: string
           id?: string
@@ -1222,6 +1224,7 @@ export type Database = {
         }
         Update: {
           activity_id?: string
+          assessment_status?: string | null
           created_at?: string
           date?: string
           id?: string
@@ -2299,6 +2302,17 @@ export type Database = {
           p_student_id: string
         }
         Returns: Json
+      }
+      get_mutabaah_assessed_totals: {
+        Args: { _date_from: string; _date_to: string; _student_ids: string[] }
+        Returns: {
+          activity_id: string
+          completed: number
+          day: string
+          dimension: string
+          expected: number
+          student_id: string
+        }[]
       }
       get_pondok_report_rank: {
         Args: { _academic_year: string; _semester: string; _student_id: string }

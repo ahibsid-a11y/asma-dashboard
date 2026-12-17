@@ -80,7 +80,8 @@ function MutabaahSayaPage() {
 
   // Pesan motivasi berdasarkan performa hari ini
   const motivation = useMemo(() => {
-    const pct = data?.todayPct ?? 0;
+    const pct = data?.todayPct;
+    if (pct == null) return { title: "Belum ada kegiatan yang dinilai hari ini", desc: "Kegiatan belum dinilai dan kegiatan yang dikecualikan tidak menurunkan capaianmu.", color: "text-muted-foreground", badgeBg: "bg-muted text-muted-foreground" };
     if (pct >= 90) {
       return {
         title: "Masya Allah, Istiqomah yang Luar Biasa!",
@@ -166,12 +167,12 @@ function MutabaahSayaPage() {
                   {data?.todayCompleted ?? 0}
                 </span>
                 <span className="text-sm font-semibold text-muted-foreground">
-                  / {data?.todayTotal ?? 24} amalan
+                  / {data?.todayTotal ?? 0} amalan
                 </span>
               </div>
               <Progress value={data?.todayPct ?? 0} className="mt-3 h-2" />
               <p className="mt-2 text-xs font-semibold text-emerald-600">
-                {data?.todayPct ?? 0}% selesai
+                {data?.todayPct == null ? "Belum dinilai" : `${data.todayPct}% selesai`}
               </p>
             </CardContent>
           </Card>
@@ -189,7 +190,7 @@ function MutabaahSayaPage() {
             <CardContent>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-black text-foreground">
-                  {data?.monthPct ?? 0}%
+                  {data?.monthPct == null ? "Belum dinilai" : `${data.monthPct}%`}
                 </span>
                 <span className="text-sm font-semibold text-muted-foreground">
                   konsistensi
@@ -279,7 +280,7 @@ function MutabaahSayaPage() {
                       for (const d of daysArray) {
                         if (actRecords[d]) totalCheckedAct += 1;
                       }
-                      const actPct = Math.round((totalCheckedAct / daysInMonth) * 100);
+                      const actPct = data?.activityStats.find((r) => r.activity_id === act.id)?.percentage ?? null;
 
                       return (
                         <tr key={act.id} className="transition-colors hover:bg-muted/30">
@@ -310,8 +311,8 @@ function MutabaahSayaPage() {
                             {totalCheckedAct}
                           </td>
                           <td className="p-2 text-center font-extrabold text-foreground">
-                            <span className={actPct >= 80 ? "text-emerald-600" : actPct >= 50 ? "text-accent" : "text-destructive"}>
-                              {actPct}%
+                            <span className={(actPct ?? -1) >= 80 ? "text-emerald-600" : (actPct ?? -1) >= 50 ? "text-accent" : "text-destructive"}>
+                              {actPct === null ? "—" : `${actPct}%`}
                             </span>
                           </td>
                         </tr>

@@ -46,6 +46,7 @@ import {
 import { MutabaahStudentMonth } from "@/components/mutabaah-student-month";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { ASSESSMENT_LABELS, MUTABAAH_ASSESSMENTS, assessmentPatch, mutabaahAssessment, summarizeMutabaah, type MutabaahAssessment } from "@/lib/mutabaah-assessment";
 import { useAutosaveQueue } from "@/hooks/use-autosave-queue";
 import {
   getMutabaahSheet,
@@ -141,11 +142,14 @@ function InputMutabaahPage() {
 
   // Mutasi simpan checklist
   const checkMutation = useMutation({
-    mutationFn: (updates: { student_id: string; activity_id: string; status: boolean; notes?: string | null }[]) =>
+    mutationFn: (updates: { student_id: string; activity_id: string; status?: boolean; assessment_status?: MutabaahAssessment; notes?: string | null }[]) =>
       saveChecklist({ data: { date: selectedDate, updates } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mutabaah-sheet", selectedDate] });
       queryClient.invalidateQueries({ queryKey: ["mutabaah-month"] });
+      queryClient.invalidateQueries({ queryKey: ["mutabaah-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["my-mutabaah"] });
+      queryClient.invalidateQueries({ queryKey: ["report-card-kesantrian"] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan checklist");
@@ -206,7 +210,7 @@ function InputMutabaahPage() {
 
   // Centang semua kegiatan untuk 1 santri
   const handleCheckAllForStudent = (studentId: string) => {
-    const updates = activities.map((act) => ({
+    const updates = activities.filter((act) => !["not_held", "excused"].includes(mutabaahAssessment(records[`${studentId}_${act.id}`]))).map((act) => ({
       student_id: studentId,
       activity_id: act.id,
       status: true,
@@ -217,7 +221,7 @@ function InputMutabaahPage() {
 
   // Reset semua kegiatan untuk 1 santri
   const handleResetForStudent = (studentId: string) => {
-    const updates = activities.map((act) => ({
+    const updates = activities.filter((act) => mutabaahAssessment(records[`${studentId}_${act.id}`]) === "completed").map((act) => ({
       student_id: studentId,
       activity_id: act.id,
       status: false,
@@ -228,7 +232,7 @@ function InputMutabaahPage() {
 
   // Centang semua santri untuk 1 kegiatan
   const handleCheckAllForActivity = (activityId: string) => {
-    const updates = students.map((s: any) => ({
+    const updates = students.filter((s: any) => !["not_held", "excused"].includes(mutabaahAssessment(records[`${s.id}_${activityId}`]))).map((s: any) => ({
       student_id: s.id,
       activity_id: activityId,
       status: true,
@@ -237,39 +241,26 @@ function InputMutabaahPage() {
     toast.success("Kegiatan dicentang untuk seluruh santri kamar ini");
   };
 
-  // Simpan catatan uzur / sakit
-  const handleSaveNote = () => {
+  const noteAutosave = useAutosaveQueue<{ date: string; student_id: string; activity_id: string; notes: string | null }>(async (value) => {
+    const { date, ...update } = value;
+    await saveChecklist({ data: { date, updates: [update] } });
+    await Promise.all(["mutabaah-sheet", "mutabaah-month", "mutabaah-summary", "my-mutabaah", "report-card-kesantrian"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+  });
+  const changeDailyNote = (value: string) => {
+    setTempNote(value);
     if (!notesTarget) return;
-    checkMutation.mutate(
-      [
-        {
-          student_id: notesTarget.studentId,
-          activity_id: notesTarget.activityId,
-          status: false,
-          notes: tempNote.trim() || null,
-        },
-      ],
-      {
-        onSuccess: () => {
-          toast.success("Keterangan berhasil disimpan");
-          setNotesTarget(null);
-          setTempNote("");
-        },
-      },
-    );
+    noteAutosave.enqueue(`${notesTarget.studentId}|${notesTarget.activityId}|${selectedDate}`, {
+      date: selectedDate, student_id: notesTarget.studentId, activity_id: notesTarget.activityId, notes: value.trim() || null,
+    });
+  };
+  const closeDailyNote = async () => {
+    try { await noteAutosave.flush(); setNotesTarget(null); } catch { /* tetap terbuka untuk mencoba lagi */ }
   };
 
   // Statistik ringkas kamar hari ini
   const stats = useMemo(() => {
-    const totalPossible = students.length * activities.length;
-    let totalChecked = 0;
-    for (const s of students) {
-      for (const act of activities) {
-        if (records[`${s.id}_${act.id}`]?.status) totalChecked += 1;
-      }
-    }
-    const pct = totalPossible > 0 ? Math.round((totalChecked / totalPossible) * 100) : 0;
-    return { totalPossible, totalChecked, pct };
+    const result = summarizeMutabaah(students.flatMap((s: any) => activities.map((act) => records[`${s.id}_${act.id}`] ?? {})));
+    return { totalPossible: result.expected, totalChecked: result.completed, pct: result.percentage };
   }, [students, activities, records]);
 
   return (
@@ -407,8 +398,8 @@ function InputMutabaahPage() {
               </div>
               <div className="flex items-center gap-2 font-medium">
                 <span>Kepatuhan Kamar:</span>
-                <span className={`font-bold ${stats.pct >= 80 ? "text-emerald-600" : stats.pct >= 50 ? "text-accent" : "text-destructive"}`}>
-                  {stats.pct}%
+                <span className={`font-bold ${(stats.pct ?? -1) >= 80 ? "text-emerald-600" : (stats.pct ?? -1) >= 50 ? "text-accent" : "text-destructive"}`}>
+                  {stats.pct === null ? "Belum dinilai" : `${stats.pct}%`}
                 </span>
               </div>
             </div>
@@ -469,8 +460,8 @@ function InputMutabaahPage() {
                 <tbody className="divide-y divide-border">
                   {students.map((st: any) => {
                     // Hitung jumlah terceklis santri ini
-                    const stChecked = activities.filter((act) => records[`${st.id}_${act.id}`]?.status).length;
-                    const stPct = activities.length > 0 ? Math.round((stChecked / activities.length) * 100) : 0;
+                    const stStats = summarizeMutabaah(activities.map((act) => records[`${st.id}_${act.id}`] ?? {}));
+                    const stChecked = stStats.completed, stPct = stStats.percentage;
 
                     return (
                       <tr key={st.id} className="transition-colors hover:bg-muted/40">
@@ -484,9 +475,9 @@ function InputMutabaahPage() {
                             {st.nis_nip && <span>· {st.nis_nip}</span>}
                           </div>
                           <div className="mt-1 flex items-center gap-1.5 text-[10px]">
-                            <span className="font-mono text-muted-foreground">{stChecked}/{activities.length}</span>
-                            <span className={`font-bold ${stPct >= 80 ? "text-emerald-600" : stPct >= 50 ? "text-accent" : "text-destructive"}`}>
-                              ({stPct}%)
+                            <span className="font-mono text-muted-foreground">{stChecked}/{stStats.expected}</span>
+                            <span className={`font-bold ${(stPct ?? -1) >= 80 ? "text-emerald-600" : (stPct ?? -1) >= 50 ? "text-accent" : "text-destructive"}`}>
+                              ({stPct === null ? "Belum dinilai" : `${stPct}%`})
                             </span>
                           </div>
                         </td>
@@ -517,7 +508,8 @@ function InputMutabaahPage() {
                         {activities.map((act) => {
                           const recordKey = `${st.id}_${act.id}`;
                           const rec = records[recordKey];
-                          const isChecked = Boolean(rec?.status);
+                          const state = mutabaahAssessment(rec);
+                          const isChecked = state === "completed";
                           const note = rec?.notes;
 
                           return (
@@ -535,6 +527,9 @@ function InputMutabaahPage() {
                                   className="size-5 transition-transform active:scale-95"
                                 />
 
+                                <select aria-label={`Status ${st.name} - ${act.title}`} value={state} onChange={(e) => checkMutation.mutate([{ student_id: st.id, activity_id: act.id, ...assessmentPatch(e.target.value as MutabaahAssessment) }])} className="max-w-[120px] rounded border border-border bg-background text-[10px]">
+                                  {MUTABAAH_ASSESSMENTS.map((value) => <option key={value} value={value}>{ASSESSMENT_LABELS[value]}</option>)}
+                                </select>
                                 {note ? (
                                   <button
                                     type="button"
@@ -588,7 +583,7 @@ function InputMutabaahPage() {
         </>)}
 
         {/* Dialog Catatan Uzur / Sakit */}
-        <Dialog open={notesTarget !== null} onOpenChange={(o) => !o && setNotesTarget(null)}>
+        <Dialog open={notesTarget !== null} onOpenChange={(o) => !o && void closeDailyNote()}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -601,11 +596,12 @@ function InputMutabaahPage() {
             </DialogHeader>
 
             <div className="space-y-3 py-2">
-              <Label>Keterangan Halangan</Label>
+              <Label htmlFor="mutabaah-daily-note">Keterangan Halangan</Label>
               <Input
+                id="mutabaah-daily-note"
                 placeholder="Contoh: Sakit demam, Izin pulang, Uzur syar'i"
                 value={tempNote}
-                onChange={(e) => setTempNote(e.target.value)}
+                onChange={(e) => changeDailyNote(e.target.value)}
                 autoFocus
               />
               <div className="flex flex-wrap gap-2 text-xs">
@@ -613,7 +609,7 @@ function InputMutabaahPage() {
                   <button
                     key={quick}
                     type="button"
-                    onClick={() => setTempNote(quick)}
+                    onClick={() => changeDailyNote(quick)}
                     className="rounded-md border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium hover:bg-muted"
                   >
                     {quick}
@@ -623,12 +619,8 @@ function InputMutabaahPage() {
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setNotesTarget(null)}>
-                Batal
-              </Button>
-              <Button onClick={handleSaveNote} disabled={checkMutation.isPending}>
-                Simpan Keterangan
-              </Button>
+              <span role="status" className="text-xs text-muted-foreground">{noteAutosave.status === "saved" ? "Tersimpan otomatis" : noteAutosave.status === "error" ? "Belum tersimpan" : "Menyimpan…"}</span>
+              <Button onClick={() => void closeDailyNote()}>Selesai</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

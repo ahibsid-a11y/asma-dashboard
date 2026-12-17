@@ -71,6 +71,27 @@
       "when": 1797516761277,
       "tag": "0009_recognize_additional_positions_for_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797518992811,
+      "tag": "0010_mutabaah_explicit_assessment",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797519029235,
+      "tag": "0011_mutabaah_assessed_totals",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797519071266,
+      "tag": "0012_mutabaah_excused_assessment",
+      "breakpoints": true
     }
   ]
 }

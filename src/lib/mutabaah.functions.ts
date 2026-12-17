@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMemberAdmin } from "@/lib/roles";
+import { MUTABAAH_ASSESSMENTS, mutabaahAssessment } from "./mutabaah-assessment";
 
 type Ctx = { supabase: any; userId: string };
 
@@ -130,6 +131,7 @@ type MutabaahCellWrite = {
   activity_id: string;
   date: string;
   status?: boolean;
+  assessment_status?: (typeof MUTABAAH_ASSESSMENTS)[number];
   notes?: string | null;
 };
 
@@ -161,7 +163,8 @@ async function upsertMutabaahCells(supabaseAdmin: any, userId: string, cells: Mu
   for (const c of cells) {
     const hasStatus = c.status !== undefined;
     const hasNotes = c.notes !== undefined;
-    if (!hasStatus && !hasNotes) continue;
+    const hasAssessment = c.assessment_status !== undefined || hasStatus;
+    if (!hasStatus && !hasNotes && !hasAssessment) continue;
     const row: Record<string, unknown> = {
       student_id: c.student_id,
       activity_id: c.activity_id,
@@ -170,8 +173,9 @@ async function upsertMutabaahCells(supabaseAdmin: any, userId: string, cells: Mu
       updated_at: now,
     };
     if (hasStatus) row["status"] = c.status;
+    if (hasAssessment) row["assessment_status"] = c.assessment_status ?? (c.status ? "completed" : "missed");
     if (hasNotes) row["notes"] = c.notes ?? null;
-    const key = `${hasStatus ? "s" : ""}${hasNotes ? "n" : ""}`;
+    const key = `${hasStatus ? "s" : ""}${hasNotes ? "n" : ""}${hasAssessment ? "a" : ""}`;
     const list = groups.get(key) ?? [];
     list.push(row);
     groups.set(key, list);
@@ -346,22 +350,20 @@ export const getMutabaahSheet = createServerFn({ method: "GET" })
 
     // Ambil records untuk tanggal dan santri tersebut
     const studentIds = (students ?? []).map((s: any) => s.id);
-    const recordsMap: Record<string, { status: boolean; notes: string | null }> = {};
+    const recordsMap: Record<string, { status: boolean; notes: string | null; assessment_status: string | null }> = {};
 
     if (studentIds.length > 0) {
-      const { data: records, error: recError } = await (supabaseAdmin as any)
-        .from("mutabaah_records")
-        .select("student_id,activity_id,status,notes")
-        .eq("date", data.date)
-        .in("student_id", studentIds);
-
-      if (!recError && records) {
-        for (const r of records) {
-          recordsMap[`${r.student_id}_${r.activity_id}`] = {
-            status: Boolean(r.status),
-            notes: r.notes || null,
-          };
-        }
+      for (let offset = 0; ;) {
+        const { data: records, error } = await (supabaseAdmin as any)
+          .from("mutabaah_records").select("id,student_id,activity_id,status,notes,assessment_status")
+          .eq("date", data.date).in("student_id", studentIds)
+          .order("id").range(offset, offset + 999);
+        if (error) throw new Error(error.message);
+        if (!records?.length) break;
+        for (const r of records) recordsMap[`${r.student_id}_${r.activity_id}`] = {
+          status: Boolean(r.status), notes: r.notes || null, assessment_status: r.assessment_status ?? null,
+        };
+        offset += records.length;
       }
     }
 
@@ -390,7 +392,8 @@ export const saveMutabaahChecklist = createServerFn({ method: "POST" })
           z.object({
             student_id: z.string().uuid(),
             activity_id: z.string(),
-            status: z.boolean(),
+            status: z.boolean().optional(),
+            assessment_status: z.enum(MUTABAAH_ASSESSMENTS).optional(),
             notes: z.string().nullable().optional(),
           }),
         ),
@@ -420,7 +423,8 @@ export const saveMutabaahChecklist = createServerFn({ method: "POST" })
         student_id: u.student_id,
         activity_id: u.activity_id,
         date: data.date,
-        status: u.status,
+        ...(u.status !== undefined ? { status: u.status } : {}),
+        ...(u.assessment_status !== undefined ? { assessment_status: u.assessment_status } : {}),
         // Keterangan hanya ikut disimpan bila memang dikirim, agar centang tidak menghapus keterangan lama.
         ...(u.notes !== undefined ? { notes: u.notes } : {}),
       })),
@@ -484,28 +488,27 @@ export const getMutabaahMonth = createServerFn({ method: "GET" })
     const startDate = `${data.month}-01`;
     const endDate = `${data.month}-${String(daysInMonth).padStart(2, "0")}`;
 
-    // Kunci: studentId|activityId|tanggal(1-31). Hanya baris yang dicentang atau berketerangan.
-    const cells: Record<string, { s: boolean; n: string | null }> = {};
+    // Kunci: studentId|activityId|tanggal(1-31), termasuk status pengecualian dan belum dinilai.
+    const cells: Record<string, { s: boolean; n: string | null; a: string | null }> = {};
     const studentIds = (students ?? []).map((s: any) => s.id as string);
     if (studentIds.length > 0) {
       const pageSize = 1000;
-      for (let from = 0; ; from += pageSize) {
+      for (let from = 0; ;) {
         const { data: page, error } = await (supabaseAdmin as any)
           .from("mutabaah_records")
-          .select("id,student_id,activity_id,date,status,notes")
+          .select("id,student_id,activity_id,date,status,notes,assessment_status")
           .in("student_id", studentIds)
           .gte("date", startDate)
           .lte("date", endDate)
-          .or("status.eq.true,notes.not.is.null")
           .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
         if (error) throw new Error(error.message);
         for (const r of page ?? []) {
-          if (!r.status && !r.notes) continue;
           const day = Number(String(r.date).slice(8, 10));
-          cells[`${r.student_id}|${r.activity_id}|${day}`] = { s: Boolean(r.status), n: r.notes || null };
+          cells[`${r.student_id}|${r.activity_id}|${day}`] = { s: Boolean(r.status), n: r.notes || null, a: r.assessment_status ?? null };
         }
-        if (!page || page.length < pageSize) break;
+        if (!page || page.length === 0) break;
+        from += page.length;
       }
     }
 
@@ -541,6 +544,7 @@ export const saveMutabaahCells = createServerFn({ method: "POST" })
               activity_id: z.string().min(1),
               date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
               status: z.boolean().optional(),
+              assessment_status: z.enum(MUTABAAH_ASSESSMENTS).optional(),
               notes: z.string().trim().max(200).nullable().optional(),
             }),
           )
@@ -571,6 +575,7 @@ export const saveMutabaahCells = createServerFn({ method: "POST" })
         activity_id: u.activity_id,
         date: u.date,
         ...(u.status !== undefined ? { status: u.status } : {}),
+        ...(u.assessment_status !== undefined ? { assessment_status: u.assessment_status } : {}),
         ...(u.notes !== undefined ? { notes: u.notes || null } : {}),
       })),
     );
@@ -665,25 +670,32 @@ export const getMutabaahSummary = createServerFn({ method: "GET" })
     // Ambil catatan pada rentang tanggal
     let records: any[] = [];
     if (studentIds.length > 0) {
-      const { data: recData } = await (supabaseAdmin.from("mutabaah_records" as any) as any)
-        .select("student_id,activity_id,date,status")
-        .in("student_id", studentIds)
-        .gte("date", startDate)
-        .lte("date", endDate);
-      records = recData ?? [];
+      for (let from = 0; ;) {
+        const { data: page, error } = await (supabaseAdmin.from("mutabaah_records" as any) as any)
+          .select("id,student_id,activity_id,date,status,assessment_status")
+          .in("student_id", studentIds).gte("date", startDate).lte("date", endDate)
+          .order("id").range(from, from + 999);
+        if (error) throw new Error(error.message);
+        if (!page?.length) break;
+        records.push(...page);
+        from += page.length;
+      }
     }
+    const { readMutabaahTotals } = await import("./mutabaah-totals.server");
+    const totals = await readMutabaahTotals(supabaseAdmin, studentIds, startDate, endDate);
+    const countFor = (dimension: string, key?: string) => {
+      const row = (totals ?? []).find((r: any) => r.dimension === dimension &&
+        (!key || (dimension === "student" ? r.student_id : dimension === "activity" ? r.activity_id : r.day) === key));
+      const expected = Number(row?.expected ?? 0), completed = Number(row?.completed ?? 0);
+      return { expected, completed, percentage: expected ? Math.round(completed / expected * 100) : null };
+    };
 
     // Hitung statistik
-    const totalExpected = studentList.length * activities.length * daysList.length;
-    const completedCount = records.filter((r) => r.status).length;
-    const overallCompliance =
-      totalExpected > 0 ? Math.round((completedCount / totalExpected) * 100) : 0;
+    const overallCompliance = countFor("overall").percentage;
 
     // Per-santri compliance
     const studentStats = studentList.map((s: any) => {
-      const sExpected = activities.length * daysList.length;
-      const sCompleted = records.filter((r) => r.student_id === s.id && r.status).length;
-      const pct = sExpected > 0 ? Math.round((sCompleted / sExpected) * 100) : 0;
+      const { expected: sExpected, completed: sCompleted, percentage: pct } = countFor("student", s.id);
       return {
         id: s.id,
         name: s.name,
@@ -694,13 +706,11 @@ export const getMutabaahSummary = createServerFn({ method: "GET" })
         percentage: pct,
       };
     });
-    studentStats.sort((a, b) => b.percentage - a.percentage);
+    studentStats.sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
 
     // Per-activity compliance
     const activityStats = activities.map((act) => {
-      const aExpected = studentList.length * daysList.length;
-      const aCompleted = records.filter((r) => r.activity_id === act.id && r.status).length;
-      const pct = aExpected > 0 ? Math.round((aCompleted / aExpected) * 100) : 0;
+      const { expected: aExpected, completed: aCompleted, percentage: pct } = countFor("activity", act.id);
       return {
         id: act.id,
         title: act.title,
@@ -715,9 +725,7 @@ export const getMutabaahSummary = createServerFn({ method: "GET" })
     // Tren harian untuk Recharts (Line Chart)
     const trendData = daysList.map((d) => {
       const dayDate = new Date(`${d}T00:00:00`);
-      const dayExpected = studentList.length * activities.length;
-      const dayCompleted = records.filter((r) => r.date === d && r.status).length;
-      const pct = dayExpected > 0 ? Math.round((dayCompleted / dayExpected) * 100) : 0;
+      const { completed: dayCompleted, percentage: pct } = countFor("day", d);
       return {
         date: d,
         dayNum: dayDate.getDate(),
@@ -738,7 +746,7 @@ export const getMutabaahSummary = createServerFn({ method: "GET" })
     }
 
     if (targetStudentId) {
-      const targetRecords = records.filter((r) => r.student_id === targetStudentId && r.status);
+      const targetRecords = records.filter((r) => r.student_id === targetStudentId && mutabaahAssessment(r) === "completed");
       for (const r of targetRecords) {
         const parts = r.date.split("-");
         const dayNum = Number(parts[2] ?? 1);
@@ -766,6 +774,7 @@ export const getMutabaahSummary = createServerFn({ method: "GET" })
       trendData,
       targetStudent,
       matrixGrid,
+      matrixStats: (totals ?? []).filter((r: any) => r.dimension === "student_activity" && r.student_id === targetStudentId).map((r: any) => ({ activity_id: r.activity_id as string, completed: Number(r.completed), expected: Number(r.expected), percentage: Number(r.expected) ? Math.round(Number(r.completed) / Number(r.expected) * 100) : null })),
       canChangeDorm: canManage,
     };
   });
@@ -799,17 +808,22 @@ export const getMyMutabaah = createServerFn({ method: "GET" })
     const allActivities = await ensureActivities(supabaseAdmin);
     const activities = allActivities.filter((a) => a.is_active);
 
-    const { data: records } = await (supabaseAdmin.from("mutabaah_records" as any) as any)
-      .select("activity_id,date,status,notes")
-      .eq("student_id", ctx.userId)
-      .gte("date", startDate)
-      .lte("date", endDate);
-
-    const recList = records ?? [];
-
-    // Skor hari ini
-    const todayCompleted = recList.filter((r: any) => r.date === today && r.status).length;
-    const todayPct = activities.length > 0 ? Math.round((todayCompleted / activities.length) * 100) : 0;
+    const recList: any[] = [];
+    for (let from = 0; ;) {
+      const { data: page, error } = await (supabaseAdmin.from("mutabaah_records" as any) as any)
+        .select("id,activity_id,date,status,notes,assessment_status")
+        .eq("student_id", ctx.userId).gte("date", startDate).lte("date", endDate)
+        .order("id").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      if (!page?.length) break;
+      recList.push(...page); from += page.length;
+    }
+    const { readMutabaahTotals } = await import("./mutabaah-totals.server");
+    const totals = await readMutabaahTotals(supabaseAdmin, [ctx.userId], startDate, endDate);
+    const todayCount = (totals ?? []).find((r: any) => r.dimension === "day" && r.day === today);
+    const monthCount = (totals ?? []).find((r: any) => r.dimension === "overall");
+    const todayCompleted = Number(todayCount?.completed ?? 0), todayTotal = Number(todayCount?.expected ?? 0);
+    const todayPct = todayTotal ? Math.round(todayCompleted / todayTotal * 100) : null;
 
     // Matriks bulanan santri: activity_id -> [dayNum] -> boolean
     const matrix: Record<string, Record<number, boolean>> = {};
@@ -817,7 +831,7 @@ export const getMyMutabaah = createServerFn({ method: "GET" })
       matrix[act.id] = {};
     }
     for (const r of recList) {
-      if (r.status) {
+      if (mutabaahAssessment(r) === "completed") {
         const parts = r.date.split("-");
         const dayNum = Number(parts[2] ?? 1);
         const targetAct = matrix[r.activity_id];
@@ -829,9 +843,9 @@ export const getMyMutabaah = createServerFn({ method: "GET" })
 
     // Skor bulanan
     const daysInMonth = last.getDate();
-    const totalExpected = activities.length * daysInMonth;
-    const totalCompleted = recList.filter((r: any) => r.status).length;
-    const monthPct = totalExpected > 0 ? Math.round((totalCompleted / totalExpected) * 100) : 0;
+    const totalExpected = Number(monthCount?.expected ?? 0);
+    const totalCompleted = Number(monthCount?.completed ?? 0);
+    const monthPct = totalExpected ? Math.round(totalCompleted / totalExpected * 100) : null;
 
     return {
       student: me,
@@ -839,9 +853,10 @@ export const getMyMutabaah = createServerFn({ method: "GET" })
       daysInMonth,
       today,
       todayCompleted,
-      todayTotal: activities.length,
+      todayTotal,
       todayPct,
       monthPct,
+      activityStats: (totals ?? []).filter((r: any) => r.dimension === "activity").map((r: any) => ({ activity_id: r.activity_id as string, completed: Number(r.completed), expected: Number(r.expected), percentage: Number(r.expected) ? Math.round(Number(r.completed) / Number(r.expected) * 100) : null })),
       activities,
       matrix,
     };

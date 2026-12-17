@@ -1,0 +1,2 @@
+ALTER TABLE public.mutabaah_records ADD COLUMN assessment_status text NULL CHECK (assessment_status IN ('completed','missed','not_held','unassessed'));
+COMMENT ON COLUMN public.mutabaah_records.assessment_status IS 'Explicit assessment: completed/missed count; not_held/unassessed are excluded. NULL retains legacy ticks as completed, legacy blanks as unassessed. Never infer failure from a blank or a note.';

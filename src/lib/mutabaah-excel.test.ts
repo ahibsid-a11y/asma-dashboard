@@ -43,8 +43,8 @@ describe("Excel Mutaba'ah bulanan", () => {
     sheets[0]!.rows[7]![6] = "??";
     const result = parseMutabaahSheets(sheets, { month, students, activities, cells });
     assert.deepEqual(result.changes, [
-      { student_id: "s1", activity_id: "a1", date: "2026-11-04", status: true },
-      { student_id: "s1", activity_id: "a2", date: "2026-11-05", status: false },
+      { student_id: "s1", activity_id: "a1", date: "2026-11-04", assessment_status: "completed", status: true },
+      { student_id: "s1", activity_id: "a2", date: "2026-11-05", assessment_status: "missed", status: false },
     ]);
     assert.equal(result.warnings.length, 1);
   });

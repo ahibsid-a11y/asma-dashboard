@@ -26,3 +26,9 @@
 - [x] Input Mutaba'ah per santri per bulan, centang/hapus semua, ekspor dan impor Excel, tanpa menghapus centang atau keterangan lama. Diuji di bulan kosong (Januari 2025) dengan akun peminta: simpan setelah muat ulang, centang/hapus per tanggal, keterangan bertahan saat centang dilepas, ekspor 10 lembar dan impor satu perubahan; data uji dihapus. Akun musyrif dan berkas di Microsoft Excel belum diuji.
 - [x] Rapor Kesantrian: tanpa jumlah hari dan persen, huruf A–D, Ibadah diringkas (Puasa Sunnah belum ditampilkan), kategori lain tetap satu baris, tanpa Ketidakhadiran, satu halaman. PDF satu halaman dengan footer nama/kelas/tahun ajaran dan 1 dari 1 diperiksa; Word belum diperiksa. Catatan Musyrif masih teks contoh yang sama untuk semua santri.
 - [x] Periode Penilaian tidak dicantumkan (keputusan pengguna).
+
+# Penilaian Mutabaah sesuai kegiatan
+- [x] Status per kegiatan/tanggal: diikuti, tidak diikuti, tidak ada kegiatan, belum dinilai, sakit/izin/uzur dikecualikan; pertahankan riwayat lama.
+- [x] Samakan rumus rapor, input bulanan/harian, rekap dan tampilan santri; Excel mendukung pengecualian.
+- [x] Uji perhitungan, penyimpanan dan rapor tanpa mengubah catatan asli; 75 tes lulus, empat status bertahan setelah reload, agregasi SQL 1/2, Excel terunduh dan rapor terbuka. Empat catatan dan kegiatan uji dibersihkan.
+- [x] Keterangan Per Hari tersimpan otomatis saat mengetik dan sebelum pindah halaman; jangan mengubah centang/status kegiatan.

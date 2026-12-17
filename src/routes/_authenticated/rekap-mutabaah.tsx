@@ -140,9 +140,9 @@ function RekapMutabaahPage() {
   }, [daysInMonth]);
 
   // Best & need attention activity
-  const topActivity = activityStats[0];
-  const lowActivity = [...activityStats].sort((a, b) => a.percentage - b.percentage)[0];
-  const topStudent = studentStats[0];
+  const topActivity = activityStats.filter((a) => a.expected > 0).sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1))[0];
+  const lowActivity = activityStats.filter((a) => a.expected > 0).sort((a, b) => (a.percentage ?? 101) - (b.percentage ?? 101))[0];
+  const topStudent = studentStats.find((s) => s.expected > 0);
 
   return (
     <AppShell accountType={profile?.account_type ?? null}>
@@ -290,7 +290,7 @@ function RekapMutabaahPage() {
                 </div>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-extrabold text-foreground">{data?.overallCompliance ?? 0}%</span>
+                <span className="text-2xl font-extrabold text-foreground">{data?.overallCompliance == null ? "Belum dinilai" : `${data.overallCompliance}%`}</span>
                 <span className="text-xs text-muted-foreground">amal yaumi tercapai</span>
               </div>
             </CardContent>
@@ -511,7 +511,8 @@ function RekapMutabaahPage() {
                       for (const d of daysArray) {
                         if (actRecords[d]) totalCheckedAct += 1;
                       }
-                      const actPct = Math.round((totalCheckedAct / daysInMonth) * 100);
+                      const actCount = data?.matrixStats.find((r) => r.activity_id === act.id);
+                      const actPct = actCount?.percentage ?? null;
 
                       return (
                         <tr key={act.id} className="transition-colors hover:bg-muted/30">
@@ -542,8 +543,8 @@ function RekapMutabaahPage() {
                             {totalCheckedAct}
                           </td>
                           <td className="p-2 text-center font-extrabold text-foreground">
-                            <span className={actPct >= 80 ? "text-emerald-600" : actPct >= 50 ? "text-accent" : "text-destructive"}>
-                              {actPct}%
+                            <span className={(actPct ?? -1) >= 80 ? "text-emerald-600" : (actPct ?? -1) >= 50 ? "text-accent" : "text-destructive"}>
+                              {actPct === null ? "—" : `${actPct}%`}
                             </span>
                           </td>
                         </tr>

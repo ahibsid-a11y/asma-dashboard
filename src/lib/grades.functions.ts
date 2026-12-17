@@ -1525,27 +1525,17 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
       if (actData) activities = actData;
     } catch {}
 
-    // 4. Get mutabaah records for this student in date range
-    let records: { activity_id: string; status: boolean; date: string }[] = [];
-    try {
-      const { data: recData } = await (supabase as any)
-        .from("mutabaah_records")
-        .select("activity_id,status,date")
-        .eq("student_id", data.student_id)
-        .gte("date", dateFrom)
-        .lte("date", dateTo);
-      if (recData) records = recData;
-    } catch {}
-
-    // 5. Hari yang memiliki catatan (0 = belum ada data, tidak diberi nilai karangan)
-    const totalDays = new Set(records.map((r) => r.date)).size;
-
-    // 6. Jumlah hari terlaksana per kegiatan, lalu diringkas menjadi huruf tanpa persentase
+    // Agregasi mengikuti RLS peminta; hanya diikuti/tidak diikuti menjadi pembagi.
+    const { readMutabaahTotals } = await import("./mutabaah-totals.server");
+    const totals = await readMutabaahTotals(supabase, [data.student_id], dateFrom, dateTo);
     const completedByActivity: Record<string, number> = {};
-    for (const r of records) {
-      if (r.status) completedByActivity[r.activity_id] = (completedByActivity[r.activity_id] ?? 0) + 1;
+    const assessedByActivity: Record<string, number> = {};
+    for (const row of totals ?? []) {
+      if (row.dimension !== "student_activity" || !row.activity_id) continue;
+      completedByActivity[row.activity_id] = Number(row.completed);
+      assessedByActivity[row.activity_id] = Number(row.expected);
     }
-    const kesantrian = buildKesantrianReport(activities, completedByActivity, totalDays);
+    const kesantrian = buildKesantrianReport(activities, completedByActivity, assessedByActivity);
 
     // 8. Signatures (also verifies caller authorization for this student's report)
     const signatures = await resolveReportSignatures(supabase, data.student_id);

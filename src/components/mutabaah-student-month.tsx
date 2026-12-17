@@ -42,6 +42,7 @@ import {
   readMutabaahWorkbook,
   type MutabaahImportResult,
 } from "@/lib/mutabaah-excel";
+import { ASSESSMENT_LABELS, MUTABAAH_ASSESSMENTS, assessmentPatch, mutabaahAssessment, summarizeMutabaah, type MutabaahAssessment } from "@/lib/mutabaah-assessment";
 import { getMutabaahMonth, saveMutabaahCells } from "@/lib/mutabaah.functions";
 
 type CellWrite = {
@@ -49,6 +50,7 @@ type CellWrite = {
   activity_id: string;
   date: string;
   status?: boolean;
+  assessment_status?: MutabaahAssessment;
   notes?: string | null;
 };
 type MonthData = Awaited<ReturnType<typeof getMutabaahMonth>>;
@@ -80,6 +82,8 @@ export function MutabaahStudentMonth() {
   const [dorm, setDorm] = useState("");
   const [studentId, setStudentId] = useState("");
   const [noteMode, setNoteMode] = useState(false);
+  const [assessmentMode, setAssessmentMode] = useState(false);
+  const [bulkState, setBulkState] = useState<MutabaahAssessment>("not_held");
   const [confirm, setConfirm] = useState<{ title: string; text: string; run: () => void } | null>(null);
   const [noteTarget, setNoteTarget] = useState<{ activityId: string; title: string; day: number } | null>(null);
   const [noteText, setNoteText] = useState("");
@@ -114,6 +118,10 @@ export function MutabaahStudentMonth() {
       for (let i = 0; i < batch.length; i += 500) {
         await saveCells({ data: { updates: batch.slice(i, i + 500) } });
         batch.slice(i, i + 500).forEach((c) => sent.add(c));
+        void queryClient.invalidateQueries({ queryKey: ["report-card-kesantrian"] });
+        void queryClient.invalidateQueries({ queryKey: ["mutabaah-summary"] });
+        void queryClient.invalidateQueries({ queryKey: ["my-mutabaah"] });
+        void queryClient.invalidateQueries({ queryKey: ["mutabaah-sheet"] });
       }
     } catch (error) {
       // Kembalikan yang belum terkirim tanpa menimpa perubahan yang lebih baru.
@@ -145,6 +153,7 @@ export function MutabaahStudentMonth() {
         next[key] = {
           s: w.status ?? old?.s ?? false,
           n: w.notes !== undefined ? w.notes : (old?.n ?? null),
+          a: w.assessment_status ?? (w.status !== undefined ? (w.status ? "completed" : "missed") : (old?.a ?? null)),
         };
       }
       return { ...prev, cells: next };
@@ -171,14 +180,16 @@ export function MutabaahStudentMonth() {
   }, [autosave.status, queryClient]);
 
   const isChecked = (activityId: string, day: number) =>
-    Boolean(student && cells[mutabaahCellKey(student.id, activityId, day)]?.s);
+    Boolean(student && mutabaahAssessment({ status: cells[mutabaahCellKey(student.id, activityId, day)]?.s, assessment_status: cells[mutabaahCellKey(student.id, activityId, day)]?.a }) === "completed");
 
   const bulk = (activityIds: string[], dayList: number[], status: boolean) => {
     if (!student) return;
     const writes: CellWrite[] = [];
     for (const activityId of activityIds) {
       for (const day of dayList) {
-        if (day > lastFillableDay || isChecked(activityId, day) === status) continue;
+        const cell = cells[mutabaahCellKey(student.id, activityId, day)];
+        const state = mutabaahAssessment({ status: cell?.s, assessment_status: cell?.a });
+        if (day > lastFillableDay || state === "not_held" || state === "excused" || isChecked(activityId, day) === status) continue;
         writes.push({ student_id: student.id, activity_id: activityId, date: `${month}-${pad(day)}`, status });
       }
     }
@@ -201,21 +212,30 @@ export function MutabaahStudentMonth() {
   const fillableDays = days.filter((d) => d <= lastFillableDay);
 
   const stats = useMemo(() => {
-    if (!student) return { done: 0, total: 0, pct: 0 };
-    let done = 0;
-    for (const a of activities) {
-      for (let d = 1; d <= lastFillableDay; d++) {
-        if (cells[mutabaahCellKey(student.id, a.id, d)]?.s) done += 1;
-      }
-    }
-    const total = activities.length * lastFillableDay;
-    return { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
+    const rows = student ? activities.flatMap((a) => fillableDays.map((d) => {
+      const cell = cells[mutabaahCellKey(student.id, a.id, d)];
+      return { status: cell?.s, assessment_status: cell?.a };
+    })) : [];
+    return summarizeMutabaah(rows);
   }, [student, activities, cells, lastFillableDay]);
+
+  const setAssessment = (activityIds: string[], dayList: number[], state: MutabaahAssessment) => {
+    if (!student) return;
+    apply(activityIds.flatMap((activityId) => dayList.filter((day) => day <= lastFillableDay).map((day) => ({
+      student_id: student.id, activity_id: activityId, date: `${month}-${pad(day)}`, ...assessmentPatch(state),
+    }))));
+  };
 
   const openNote = (activityId: string, title: string, day: number) => {
     if (!student) return;
     setNoteTarget({ activityId, title, day });
     setNoteText(cells[mutabaahCellKey(student.id, activityId, day)]?.n ?? "");
+  };
+
+  const changeMonthlyNote = (value: string) => {
+    setNoteText(value);
+    if (!noteTarget || !student) return;
+    apply([{ student_id: student.id, activity_id: noteTarget.activityId, date: `${month}-${pad(noteTarget.day)}`, notes: value.trim() || null }]);
   };
 
   // Keterangan tersimpan otomatis saat dialog ditutup.
@@ -347,8 +367,11 @@ export function MutabaahStudentMonth() {
             <Button size="sm" variant="outline" disabled={!student || lastFillableDay === 0} onClick={() => askClear(`seluruh kegiatan bulan ${monthLabel}`, allActivityIds, fillableDays)}>
               <Eraser className="size-4" /> Hapus Semua
             </Button>
-            <Button size="sm" variant={noteMode ? "default" : "outline"} aria-pressed={noteMode} disabled={!student} onClick={() => setNoteMode((v) => !v)}>
+            <Button size="sm" variant={noteMode ? "default" : "outline"} aria-pressed={noteMode} disabled={!student} onClick={() => { setNoteMode((v) => !v); setAssessmentMode(false); }}>
               <FileText className="size-4" /> {noteMode ? "Selesai Keterangan" : "Isi Keterangan"}
+            </Button>
+            <Button size="sm" variant={assessmentMode ? "default" : "outline"} aria-pressed={assessmentMode} disabled={!student} onClick={() => { setAssessmentMode((v) => !v); setNoteMode(false); }}>
+              {assessmentMode ? "Selesai Status Kegiatan" : "Atur Status Kegiatan"}
             </Button>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" disabled={students.length === 0} onClick={() => void handleExport()}>
@@ -361,6 +384,18 @@ export function MutabaahStudentMonth() {
             </div>
           </div>
 
+          {assessmentMode && (
+            <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+              <p>Pilih status pada tiap tanggal. Tidak ada kegiatan dan Sakit / Izin / Uzur tidak mengurangi nilai. Isian kosong belum dinilai.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="mutabaah-bulk-state">Status sekaligus</label>
+                <select id="mutabaah-bulk-state" value={bulkState} onChange={(e) => setBulkState(e.target.value as MutabaahAssessment)} className="rounded border border-border bg-background p-2">
+                  {MUTABAAH_ASSESSMENTS.map((state) => <option key={state} value={state}>{ASSESSMENT_LABELS[state]}</option>)}
+                </select>
+                <span>Tekan nomor tanggal untuk semua kegiatan hari itu, atau tombol Status di baris kegiatan untuk sebulan.</span>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               {noteMode
@@ -369,7 +404,7 @@ export function MutabaahStudentMonth() {
             </span>
             <span className="flex items-center gap-3">
               <span>
-                Terlaksana: <strong className="text-foreground">{stats.done} / {stats.total}</strong> ({stats.pct}%)
+                Diikuti: <strong className="text-foreground">{stats.completed} / {stats.expected}</strong> ({stats.percentage === null ? "Belum dinilai" : `${stats.percentage}%`}) · Dikecualikan: {stats.excluded}
               </span>
               <span role="status" className={autosave.status === "error" ? "font-semibold text-destructive" : "font-medium"}>
                 {STATUS_TEXT[autosave.status]}
@@ -423,11 +458,11 @@ export function MutabaahStudentMonth() {
                           type="button"
                           disabled={disabled}
                           onClick={() =>
-                            full ? askClear(`tanggal ${day}`, allActivityIds, [day]) : bulk(allActivityIds, [day], true)
+                            assessmentMode ? setAssessment(allActivityIds, [day], bulkState) : full ? askClear(`tanggal ${day}`, allActivityIds, [day]) : bulk(allActivityIds, [day], true)
                           }
                           className={`h-7 w-7 rounded text-[11px] font-bold ${disabled ? "text-muted-foreground/40" : full ? "bg-emerald-500/20 text-emerald-700" : "text-foreground hover:bg-primary/10 hover:text-primary"}`}
                           title={disabled ? "Tanggal belum tiba" : full ? `Hapus semua centang tanggal ${day}` : `Centang semua kegiatan tanggal ${day}`}
-                          aria-label={full ? `Hapus semua centang tanggal ${day}` : `Centang semua kegiatan tanggal ${day}`}
+                          aria-label={assessmentMode ? `Terapkan status tanggal ${day}` : full ? `Hapus semua centang tanggal ${day}` : `Centang semua kegiatan tanggal ${day}`}
                         >
                           {day}
                         </button>
@@ -444,6 +479,7 @@ export function MutabaahStudentMonth() {
                     </td>
                     <td className="border-r border-border p-1">
                       <div className="flex items-center justify-center gap-0.5">
+                        {assessmentMode && <button type="button" disabled={lastFillableDay === 0} onClick={() => setAssessment([act.id], fillableDays, bulkState)} className="rounded border border-border p-1" aria-label={`Status ${act.title} sebulan`}>Status</button>}
                         <button type="button" disabled={lastFillableDay === 0} onClick={() => bulk([act.id], fillableDays, true)} className="rounded p-1 text-muted-foreground hover:bg-emerald-500/15 hover:text-emerald-600 disabled:opacity-40" title={`Centang ${act.title} sebulan`} aria-label={`Centang ${act.title} sebulan`}>
                           <CheckCheck className="size-4" />
                         </button>
@@ -454,17 +490,23 @@ export function MutabaahStudentMonth() {
                     </td>
                     {days.map((day) => {
                       const cell = cells[mutabaahCellKey(student.id, act.id, day)];
-                      const checked = Boolean(cell?.s);
+                      const state = mutabaahAssessment({ status: cell?.s, assessment_status: cell?.a });
+                      const checked = state === "completed";
                       const disabled = day > lastFillableDay;
                       const label = `${act.title} tanggal ${day}`;
                       return (
-                        <td key={day} className={`border-r border-border p-0 text-center ${checked ? "bg-emerald-500/10" : cell?.n ? "bg-amber-500/15" : ""}`} title={cell?.n ?? undefined}>
-                          {noteMode ? (
+                        <td key={day} className={`border-r border-border p-0 text-center ${checked ? "bg-emerald-500/10" : cell?.n ? "bg-amber-500/15" : ""}`} title={`${ASSESSMENT_LABELS[state]}${cell?.n ? ` — ${cell.n}` : ""}`}>
+                          {assessmentMode ? (
+                            <select aria-label={`Status ${label}`} value={state} disabled={disabled} onChange={(e) => setAssessment([act.id], [day], e.target.value as MutabaahAssessment)} className="h-8 w-28 border-0 bg-background text-[10px] disabled:opacity-30">
+                              {MUTABAAH_ASSESSMENTS.map((value) => <option key={value} value={value}>{ASSESSMENT_LABELS[value]}</option>)}
+                            </select>
+                          ) : noteMode ? (
                             <button type="button" disabled={disabled} onClick={() => openNote(act.id, act.title, day)} className="flex h-8 w-full min-w-8 items-center justify-center text-[11px] font-bold text-amber-700 disabled:opacity-30" aria-label={`Keterangan ${label}`}>
                               {cell?.n ? "K" : checked ? "✓" : "·"}
                             </button>
                           ) : (
-                            <label className="flex h-8 min-w-8 cursor-pointer items-center justify-center">
+                            <label className="flex h-8 min-w-8 cursor-pointer items-center justify-center gap-0.5">
+                              {state !== "completed" && state !== "unassessed" && <span className="text-[9px]" aria-label={ASSESSMENT_LABELS[state]}>{state === "not_held" ? "T" : state === "excused" ? "U" : "×"}</span>}
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -513,15 +555,15 @@ export function MutabaahStudentMonth() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <Label htmlFor="mutabaah-month-note">Keterangan</Label>
-            <Input id="mutabaah-month-note" maxLength={200} placeholder="Contoh: Sakit demam, Izin pulang" value={noteText} onChange={(e) => setNoteText(e.target.value)} autoFocus />
+            <Input id="mutabaah-month-note" maxLength={200} placeholder="Contoh: Sakit demam, Izin pulang" value={noteText} onChange={(e) => changeMonthlyNote(e.target.value)} autoFocus />
             <div className="flex flex-wrap gap-2">
               {["Sakit", "Izin Kepulangan", "Uzur Syar'i", "Piket Khusus"].map((quick) => (
-                <button key={quick} type="button" onClick={() => setNoteText(quick)} className="rounded-md border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium hover:bg-muted">
+                <button key={quick} type="button" onClick={() => changeMonthlyNote(quick)} className="rounded-md border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium hover:bg-muted">
                   {quick}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Keterangan tersimpan otomatis saat jendela ini ditutup. Kosongkan untuk menghapus keterangan.</p>
+            <p className="text-xs text-muted-foreground">Keterangan tersimpan otomatis saat mengetik. Kosongkan untuk menghapus keterangan.</p>
           </div>
           <DialogFooter>
             <Button onClick={closeNote}>Selesai</Button>
@@ -535,7 +577,7 @@ export function MutabaahStudentMonth() {
           <DialogHeader>
             <DialogTitle>Pratinjau Impor Mutaba'ah — {monthLabel}</DialogTitle>
             <DialogDescription>
-              Hanya sel berisi "v" atau "-" yang mengubah data. Sel kosong tidak menghapus centang tersimpan.
+              Isi "v" = diikuti, "-" = tidak diikuti, "T" = tidak ada kegiatan, "U" = sakit/izin/uzur, "?" = belum dinilai. Sel kosong tidak mengubah data.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">
@@ -549,7 +591,8 @@ export function MutabaahStudentMonth() {
                     <tr>
                       <th className="p-2 text-left">Santri</th>
                       <th className="p-2 text-center">Centang baru</th>
-                      <th className="p-2 text-center">Dihapus</th>
+                      <th className="p-2 text-center">Tidak diikuti</th>
+                      <th className="p-2 text-center">Dikecualikan / Belum dinilai</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -558,6 +601,7 @@ export function MutabaahStudentMonth() {
                         <td className="p-2">{row.name}</td>
                         <td className="p-2 text-center">{row.checked}</td>
                         <td className="p-2 text-center">{row.unchecked}</td>
+                        <td className="p-2 text-center">{row.excluded ?? 0}</td>
                       </tr>
                     ))}
                   </tbody>
