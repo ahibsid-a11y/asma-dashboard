@@ -132,12 +132,12 @@ export function StudentReportCardDialog({
     if (!open || !footerText) return;
     const style = document.createElement("style");
     style.setAttribute("data-report-print-footer", "");
-    style.textContent = `@media print { @page { @bottom-left { content: ${cssStringLiteral(footerText)}; } } }`;
+    style.textContent = `@media print { @page { @bottom-left { content: ${cssStringLiteral(footerText)}; } ${activeTab === "kesantrian" ? '@bottom-right { content: " "; }' : ""} } }`;
     document.head.appendChild(style);
     return () => {
       style.remove();
     };
-  }, [open, footerText]);
+  }, [open, footerText, activeTab]);
 
   const handlePrint = () => {
     if (!reportReady) return;
@@ -364,13 +364,15 @@ function KopSurat({
   subtitle,
   isDinas = false,
   isPondok = false,
+  isKesantrian = false,
 }: {
   school: any;
   subtitle: string;
   isDinas?: boolean;
   isPondok?: boolean;
+  isKesantrian?: boolean;
 }) {
-  const leftLogo = isDinas ? "/logo-dindik-cilegon.png" : isPondok ? foundationLogo.url : school.logo || "/logo-alhanif.png";
+  const leftLogo = isDinas ? "/logo-dindik-cilegon.png" : isPondok || isKesantrian ? foundationLogo.url : school.logo || "/logo-alhanif.png";
   const rightLogo = school.logo || "/logo-alhanif.png";
 
   return (
@@ -378,7 +380,7 @@ function KopSurat({
       <div className="report-letterhead-row flex items-center justify-between gap-4 pb-3 border-b-2 border-slate-900 print:border-black">
         <img
           src={leftLogo}
-          alt={isDinas ? "Logo Dindik Kota Cilegon" : isPondok ? "Logo Yayasan Al Hanif Al Atsariyah Cilegon" : "Logo AHIBS"}
+          alt={isDinas ? "Logo Dindik Kota Cilegon" : isPondok || isKesantrian ? "Logo Yayasan Al Hanif Al Atsariyah Cilegon" : "Logo AHIBS"}
           width={80}
           height={80}
           fetchPriority="high"
@@ -935,7 +937,7 @@ function RaporKesantrian({ data }: { data: any }) {
       id="report-card-kesantrian"
       className="report-document mx-auto w-[190mm] bg-white text-slate-900 dark:bg-card dark:text-card-foreground p-[12mm] rounded-lg shadow-md print:shadow-none print:p-0 print:m-0 print:bg-white print:text-black border border-border/80 print:border-none"
     >
-      <KopSurat school={data.school} subtitle="Laporan Capaian Kesantrian & Adab" />
+      <KopSurat school={data.school} subtitle="Laporan Capaian Kesantrian & Adab" isKesantrian />
       <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 print:text-slate-600 text-center -mt-4 mb-4">
         Ringkasan Mutaba'ah Yaumiyyah (Pemantauan Harian) — Semester {data.semester === "1" ? "Ganjil" : "Genap"} — TA {data.academic_year}
       </p>
