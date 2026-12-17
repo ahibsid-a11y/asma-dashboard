@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   FileText,
   Loader2,
+  Pencil,
   Plus,
   RotateCcw,
   Settings2,
@@ -45,6 +46,7 @@ import {
 import { MutabaahStudentMonth } from "@/components/mutabaah-student-month";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
+import { useAutosaveQueue } from "@/hooks/use-autosave-queue";
 import {
   getMutabaahSheet,
   manageMutabaahActivity,
@@ -66,6 +68,7 @@ export const Route = createFileRoute("/_authenticated/input-mutabaah")({
         content: "Pencatatan mutaba'ah amal yaumi santri AHIBS oleh musyrif asrama dan admin.",
       },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: InputMutabaahPage,
@@ -92,6 +95,28 @@ function InputMutabaahPage() {
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [newActivityTitle, setNewActivityTitle] = useState("");
   const [newActivityCategory, setNewActivityCategory] = useState("Ibadah");
+  const [editingActivity, setEditingActivity] = useState<MutabaahActivity | null>(null);
+  const activityAutosave = useAutosaveQueue<{ id: string; title: string; category: string }>(async (value) => {
+    await manageActivity({ data: { action: "update", ...value } });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["mutabaah-sheet"] }),
+      queryClient.invalidateQueries({ queryKey: ["mutabaah-month"] }),
+      queryClient.invalidateQueries({ queryKey: ["report-card-kesantrian"] }),
+    ]);
+  });
+  const finishActivityEdit = async () => {
+    if (editingActivity && editingActivity.title.trim().length < 2) {
+      toast.error("Nama kegiatan minimal 2 karakter");
+      return false;
+    }
+    try {
+      await activityAutosave.flush();
+      setEditingActivity(null);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   // Dialog catatan uzur/sakit
   const [notesTarget, setNotesTarget] = useState<{
@@ -609,7 +634,10 @@ function InputMutabaahPage() {
         </Dialog>
 
         {/* Dialog Kelola Daftar Kegiatan Mutaba'ah (Khusus Admin) */}
-        <Dialog open={activityDialogOpen} onOpenChange={setActivityDialogOpen}>
+        <Dialog open={activityDialogOpen} onOpenChange={(next) => {
+          if (next) setActivityDialogOpen(true);
+          else void finishActivityEdit().then((saved) => { if (saved) setActivityDialogOpen(false); });
+        }}>
           <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -617,7 +645,7 @@ function InputMutabaahPage() {
                 Kelola Daftar Kegiatan Mutaba'ah
               </DialogTitle>
               <DialogDescription>
-                Tambah, atur urutan, atau nonaktifkan kegiatan yang diceklis musyrif setiap hari.
+                Tambah, edit, atur urutan, atau nonaktifkan kegiatan. Edit tersimpan otomatis tanpa menghapus riwayat centang.
               </DialogDescription>
             </DialogHeader>
 
@@ -669,14 +697,33 @@ function InputMutabaahPage() {
                   {activities.map((act, index) => (
                     <div
                       key={act.id}
-                      className="flex items-center justify-between rounded-lg border border-border bg-card p-2.5 text-xs shadow-2xs"
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-card p-2.5 text-xs shadow-2xs"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-bold text-[10px] text-muted-foreground">
                           {index + 1}
                         </span>
-                        <div>
-                          <p className="font-semibold text-foreground">{act.title}</p>
+                        <div className="min-w-0 flex-1">
+                          {editingActivity?.id === act.id ? (
+                            <div className="space-y-2">
+                              <Label htmlFor={`edit-activity-${act.id}`}>Nama kegiatan</Label>
+                              <Input
+                                id={`edit-activity-${act.id}`}
+                                value={editingActivity.title}
+                                onChange={(e) => {
+                                  const updated = { ...editingActivity, title: e.target.value };
+                                  setEditingActivity(updated);
+                                  if (updated.title.trim().length >= 2) {
+                                    activityAutosave.enqueue(act.id, { id: act.id, title: updated.title.trim(), category: updated.category });
+                                  }
+                                }}
+                              />
+                              <p role="status" className="text-muted-foreground">
+                                {editingActivity.title.trim().length < 2 ? "Nama kegiatan minimal 2 karakter" : activityAutosave.status === "saved" ? "Tersimpan otomatis" : activityAutosave.status === "error" ? "Belum tersimpan, klik Selesai Edit untuk mencoba lagi" : "Menyimpan perubahan…"}
+                              </p>
+                              <Button size="sm" variant="outline" onClick={() => void finishActivityEdit()}>Selesai Edit</Button>
+                            </div>
+                          ) : <p className="break-words font-semibold text-foreground">{act.title}</p>}
                           <Badge variant="outline" className="text-[9px] px-1.5 py-0">
                             {act.category}
                           </Badge>
@@ -684,6 +731,17 @@ function InputMutabaahPage() {
                       </div>
 
                       <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 text-muted-foreground"
+                          aria-label={`Edit kegiatan ${act.title}`}
+                          title="Edit kegiatan"
+                          disabled={activityMutation.isPending || editingActivity?.id === act.id}
+                          onClick={() => void finishActivityEdit().then((saved) => { if (saved) setEditingActivity({ ...act }); })}
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -726,7 +784,7 @@ function InputMutabaahPage() {
             </div>
 
             <DialogFooter>
-              <Button onClick={() => setActivityDialogOpen(false)}>Selesai</Button>
+              <Button onClick={() => void finishActivityEdit().then((saved) => { if (saved) setActivityDialogOpen(false); })}>Selesai</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
