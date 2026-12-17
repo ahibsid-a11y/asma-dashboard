@@ -28,3 +28,10 @@ it("penggantian eksplisit menghitung status lama tanpa mengirim catatan atau men
 it("menolak rentang terbalik, tanggal mendatang, pecahan dan kegiatan kosong", () => {
   for (const patch of [{ start: 12, end: 5 }, { end: 18 }, { start: 0 }, { start: 5.5 }, { activityIds: [] }]) assert.throws(() => planMutabaahRange({ ...base, ...patch }));
 });
+it("kosong lama boleh ditandai tidak ada kegiatan tanpa konfirmasi; tidak diikuti eksplisit tetap dilindungi", () => {
+  const cells = { [mutabaahCellKey("santri", "a", 5)]: { s: false, a: null }, [mutabaahCellKey("santri", "a", 6)]: { s: false, a: "missed" } };
+  const result = planMutabaahRange({ ...base, activityIds: ["a"], start: 5, end: 6, cells });
+  assert.equal(result.protectedCount, 1);
+  assert.equal(result.replacedCount, 0);
+  assert.deepEqual(result.updates, [{ student_id: "santri", activity_id: "a", date: "2026-12-05", assessment_status: "not_held" }]);
+});

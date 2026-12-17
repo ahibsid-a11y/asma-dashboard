@@ -5,17 +5,24 @@ import { buildKesantrianReport } from "./kesantrian-report";
 import { buildMutabaahSheets, parseMutabaahSheets, mutabaahCellKey } from "./mutabaah-excel";
 
 describe("Penilaian Mutabaah sesuai kegiatan", () => {
-  it("kegiatan tidak ada, sakit/izin/uzur dan kosong tidak menurunkan nilai", () => {
+  it("kegiatan tidak ada, sakit/izin/uzur dan sel tanpa catatan tidak menurunkan nilai; kosong lama menurunkan", () => {
     const rows = [{ status: true }, { assessment_status: "not_held", status: false }, { assessment_status: "excused", status: false }, {}, { status: false, assessment_status: null }];
-    assert.deepEqual(summarizeMutabaah(rows), { completed: 1, expected: 1, excluded: 2, unassessed: 2, percentage: 100 });
+    assert.deepEqual(summarizeMutabaah(rows), { completed: 1, expected: 2, excluded: 2, unassessed: 1, percentage: 50 });
   });
   it("tidak diikuti yang eksplisit tetap dihitung sebagai kegagalan", () => {
     assert.equal(summarizeMutabaah([{ status: true }, { status: false, assessment_status: "missed" }]).percentage, 50);
   });
-  it("centang lama tetap dihitung dan kosong lama belum dinilai", () => {
+  it("centang lama tetap dihitung, kosong lama tidak diikuti, tanpa catatan belum dinilai", () => {
     assert.equal(mutabaahAssessment({ status: true }), "completed");
-    assert.equal(mutabaahAssessment({ status: false }), "unassessed");
-    assert.equal(summarizeMutabaah([{ status: false }]).percentage, null);
+    assert.equal(mutabaahAssessment({ status: false }), "missed");
+    assert.equal(mutabaahAssessment({ status: false, assessment_status: null }), "missed");
+    assert.equal(mutabaahAssessment(undefined), "unassessed");
+    assert.equal(mutabaahAssessment({ status: false, assessment_status: "unassessed" }), "unassessed");
+    // Contoh pemilik: 1.895 diikuti dan 312 kosong/tidak diikuti = 86% (B), bukan 100%.
+    const rows = [...Array(1895).fill({ status: true }), ...Array(312).fill({ status: false })];
+    assert.equal(summarizeMutabaah(rows).percentage, 86);
+    assert.equal(summarizeMutabaah([{ status: false }]).percentage, 0);
+    assert.equal(summarizeMutabaah([{}]).percentage, null);
   });
   it("status pengecualian tidak menimpa centang dan catatan", () => {
     assert.deepEqual(assessmentPatch("excused"), { assessment_status: "excused" });

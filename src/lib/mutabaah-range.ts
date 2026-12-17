@@ -1,4 +1,4 @@
-import { assessmentPatch, mutabaahAssessment, type MutabaahAssessment } from "./mutabaah-assessment";
+import { assessmentPatch, isLegacyBlank, mutabaahAssessment, type MutabaahAssessment } from "./mutabaah-assessment";
 import { mutabaahCellKey } from "./mutabaah-excel";
 
 /** Rencana perubahan hanya untuk santri dan rentang yang dipilih; tanpa menyentuh catatan. */
@@ -25,7 +25,8 @@ export function planMutabaahRange(input: {
       const cell = input.cells[mutabaahCellKey(input.studentId, activityId, day)];
       const previous = mutabaahAssessment({ status: cell?.s, assessment_status: cell?.a });
       if (previous === input.state) continue;
-      if (previous !== "unassessed") {
+      // Kosong lama boleh diisi tanpa konfirmasi: belum pernah dinilai dengan sengaja.
+      if (previous !== "unassessed" && !isLegacyBlank({ status: cell?.s, assessment_status: cell?.a })) {
         if (!input.overwrite) { protectedCount++; continue; }
         replacedCount++;
       }

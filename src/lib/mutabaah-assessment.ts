@@ -1,4 +1,4 @@
-/** Status eksplisit. Baris lama tanpa centang tidak dianggap gagal. */
+/** Status eksplisit. Baris lama tanpa centang dihitung tidak diikuti (keputusan pemilik); sel tanpa catatan belum dinilai. */
 export const MUTABAAH_ASSESSMENTS = ["completed", "missed", "not_held", "excused", "unassessed"] as const;
 export type MutabaahAssessment = (typeof MUTABAAH_ASSESSMENTS)[number];
 export const ASSESSMENT_LABELS: Record<MutabaahAssessment, string> = {
@@ -8,7 +8,12 @@ export const ASSESSMENT_LABELS: Record<MutabaahAssessment, string> = {
 export function mutabaahAssessment(row?: { status?: boolean | undefined; assessment_status?: string | null | undefined }): MutabaahAssessment {
   const explicit = row?.assessment_status;
   if (MUTABAAH_ASSESSMENTS.some((s) => s === explicit)) return explicit as MutabaahAssessment;
-  return row?.status ? "completed" : "unassessed";
+  if (row?.status) return "completed";
+  return row?.status === false ? "missed" : "unassessed";
+}
+/** Baris lama tanpa centang dan tanpa status eksplisit: belum pernah dinilai dengan sengaja. */
+export function isLegacyBlank(row?: { status?: boolean | undefined; assessment_status?: string | null | undefined }) {
+  return row?.status === false && !MUTABAAH_ASSESSMENTS.some((s) => s === row?.assessment_status);
 }
 export function summarizeMutabaah(rows: Iterable<{ status?: boolean | undefined; assessment_status?: string | null | undefined }>) {
   let completed = 0, expected = 0, excluded = 0, unassessed = 0;
