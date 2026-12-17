@@ -42,6 +42,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MutabaahStudentMonth } from "@/components/mutabaah-student-month";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentProfile } from "@/hooks/use-current-profile";
 import {
   getMutabaahSheet,
@@ -84,6 +86,7 @@ function InputMutabaahPage() {
   const todayStr = useMemo(() => toDateStr(new Date()), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [selectedDorm, setSelectedDorm] = useState<string>("");
+  const [mode, setMode] = useState<"santri" | "hari">("santri");
 
   // Dialog kelola kegiatan
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
@@ -117,6 +120,7 @@ function InputMutabaahPage() {
       saveChecklist({ data: { date: selectedDate, updates } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mutabaah-sheet", selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ["mutabaah-month"] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menyimpan checklist");
@@ -136,6 +140,7 @@ function InputMutabaahPage() {
       toast.success("Daftar kegiatan diperbarui");
       setNewActivityTitle("");
       queryClient.invalidateQueries({ queryKey: ["mutabaah-sheet"] });
+      queryClient.invalidateQueries({ queryKey: ["mutabaah-month"] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal mengelola kegiatan");
@@ -252,7 +257,7 @@ function InputMutabaahPage() {
               <p className="text-xs font-bold uppercase tracking-wider text-accent">Kesantrian</p>
               <Badge variant="outline" className="text-[10px] font-semibold">Amal Yaumi</Badge>
             </div>
-            <h1 className="mt-1 text-2xl font-extrabold text-foreground">Input Mutaba'ah Harian</h1>
+            <h1 className="mt-1 text-2xl font-extrabold text-foreground">Input Mutaba'ah</h1>
             <p className="text-xs text-muted-foreground sm:text-sm">
               Pencatatan 24 amalan yaumi harian santri oleh musyrif asrama dan admin.
             </p>
@@ -272,6 +277,16 @@ function InputMutabaahPage() {
           </div>
         </div>
 
+        <Tabs value={mode} onValueChange={(v) => setMode(v as "santri" | "hari")}>
+          <TabsList className="bg-muted/60">
+            <TabsTrigger value="santri">Per Santri (Bulanan)</TabsTrigger>
+            <TabsTrigger value="hari">Per Hari (Sekamar)</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {mode === "santri" && <MutabaahStudentMonth />}
+
+        {mode === "hari" && (<>
         {/* Filter Bar: Tanggal & Kamar Asrama */}
         <Card className="border-border shadow-sm">
           <CardContent className="p-4 sm:p-5">
@@ -544,6 +559,8 @@ function InputMutabaahPage() {
             </div>
           </Card>
         )}
+
+        </>)}
 
         {/* Dialog Catatan Uzur / Sakit */}
         <Dialog open={notesTarget !== null} onOpenChange={(o) => !o && setNotesTarget(null)}>

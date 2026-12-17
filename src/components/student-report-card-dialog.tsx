@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportReportToWord } from "@/lib/export-word";
 import { reportCompetencyDescriptions } from "@/lib/grades-subjects";
+import type { KesantrianGrade, KesantrianGroup } from "@/lib/kesantrian-report";
 import { formatPondokRank } from "@/lib/pondok-ranking";
 import { cssStringLiteral, formatReportPersonName, reportFooterText } from "@/lib/report-names";
 import {
@@ -925,15 +926,9 @@ function getGradeColor(grade: string) {
 }
 
 function RaporKesantrian({ data }: { data: any }) {
-  const overallGrade = data.mutabaah.overallPercentage >= 90 ? "A"
-    : data.mutabaah.overallPercentage >= 80 ? "B"
-    : data.mutabaah.overallPercentage >= 70 ? "C"
-    : data.mutabaah.overallPercentage >= 60 ? "D" : "E";
-
-  const overallLabel = overallGrade === "A" ? "Sangat Baik"
-    : overallGrade === "B" ? "Baik"
-    : overallGrade === "C" ? "Cukup"
-    : overallGrade === "D" ? "Kurang" : "Sangat Kurang";
+  const overall = data.mutabaah.overall as KesantrianGrade | null;
+  const groups = data.mutabaah.groups as KesantrianGroup[];
+  let rowNumber = 0;
 
   return (
     <div
@@ -941,75 +936,62 @@ function RaporKesantrian({ data }: { data: any }) {
       className="report-document mx-auto w-[190mm] bg-white text-slate-900 dark:bg-card dark:text-card-foreground p-[12mm] rounded-lg shadow-md print:shadow-none print:p-0 print:m-0 print:bg-white print:text-black border border-border/80 print:border-none"
     >
       <KopSurat school={data.school} subtitle="Laporan Capaian Kesantrian & Adab" />
-      <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 print:text-slate-600 text-center -mt-4 mb-6">
+      <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 print:text-slate-600 text-center -mt-4 mb-4">
         Ringkasan Mutaba'ah Yaumiyyah (Pemantauan Harian) — Semester {data.semester === "1" ? "Ganjil" : "Genap"} — TA {data.academic_year}
       </p>
 
       <BiodataGrid student={data.student} semester={data.semester} academicYear={data.academic_year} />
 
       {/* Overall Score Card */}
-      <div className="mb-6 p-4 rounded-lg border-2 border-primary/30 bg-primary/5 dark:bg-primary/10 print:bg-slate-50 print:border-black flex items-center justify-between print-section print-avoid-break">
-        <div>
-          <h4 className="text-sm font-bold uppercase tracking-wide">Capaian Keseluruhan Mutaba'ah</h4>
-          <p className="text-xs text-slate-600 dark:text-slate-400 print:text-slate-600 mt-0.5">
-            {data.mutabaah.totalDays} hari tercatat selama semester ini
-          </p>
-        </div>
-        <div className="text-center">
-          <div className={`report-big-grade text-3xl font-black ${getGradeColor(overallGrade)} px-4 py-2 rounded-lg print:bg-slate-200 print:text-black`}>
-            {overallGrade}
+      <div className="mb-4 px-4 py-3 rounded-lg border-2 border-primary/30 bg-primary/5 dark:bg-primary/10 print:bg-slate-50 print:border-black flex items-center justify-between print-section print-avoid-break">
+        <h4 className="text-sm font-bold uppercase tracking-wide">Capaian Keseluruhan Mutaba'ah</h4>
+        <div className="flex items-center gap-3">
+          <div className={`report-big-grade text-3xl font-black ${overall ? getGradeColor(overall.grade) : "bg-slate-100 text-slate-500"} px-4 py-1.5 rounded-lg print:bg-slate-200 print:text-black`}>
+            {overall?.grade ?? "—"}
           </div>
-          <p className="text-xs font-semibold mt-1">{data.mutabaah.overallPercentage}% — {overallLabel}</p>
+          <p className="text-sm font-semibold">{overall?.label ?? "Belum ada catatan"}</p>
         </div>
       </div>
 
       {/* Category Breakdown */}
-      <div className="mb-6 print-section">
+      <div className="mb-4 print-section">
         <h4 className="text-xs md:text-sm font-bold uppercase tracking-wide mb-2 break-after-avoid">Rincian Per Aspek Kehidupan Santri</h4>
         <table className="w-full text-[11px] md:text-xs border-collapse border border-slate-300 dark:border-slate-700 print:border-black">
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 text-center font-bold">
               <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-8">No</th>
-              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-left">Aspek / Kategori</th>
+              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-left w-[22%]">Aspek</th>
               <th className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 text-left">Kegiatan</th>
-              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-16">Pencapaian</th>
-              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-12">Predikat</th>
-              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-20">Keterangan</th>
+              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-14">Nilai</th>
+              <th className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 w-[22%]">Keterangan</th>
             </tr>
           </thead>
           <tbody>
-            {data.mutabaah.categorySummary.map((cat: any, idx: number) => (
-              <tr key={cat.category} className="border-b border-slate-300 dark:border-slate-700 print:border-black">
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-medium">{idx + 1}</td>
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 font-bold">{cat.category}</td>
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5">
-                  <div className="space-y-0.5">
-                    {cat.activities.map((act: string, i: number) => (
-                      <div key={i} className="text-[10px] text-slate-600 dark:text-slate-400 print:text-slate-700">• {act}</div>
-                    ))}
-                  </div>
-                </td>
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-bold">
-                  {cat.percentage}%
-                </td>
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center">
-                  <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${getGradeColor(cat.grade)} print:bg-slate-200 print:text-black`}>
-                    {cat.grade}
-                  </span>
-                </td>
-                <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center text-[10px]">
-                  {cat.label}
-                </td>
-              </tr>
-            ))}
+            {groups.map((group) =>
+              group.items.map((item, itemIdx) => {
+                if (itemIdx === 0) rowNumber += 1;
+                return (
+                  <tr key={`${group.aspect}-${item.name}`}>
+                    {itemIdx === 0 && (
+                      <>
+                        <td rowSpan={group.items.length} className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-medium align-top">{rowNumber}</td>
+                        <td rowSpan={group.items.length} className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5 font-bold align-top">{group.aspect}</td>
+                      </>
+                    )}
+                    <td className="border border-slate-300 dark:border-slate-700 print:border-black px-3 py-1.5">{item.name}</td>
+                    <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center font-bold">{item.grade?.grade ?? "—"}</td>
+                    <td className="border border-slate-300 dark:border-slate-700 print:border-black px-2 py-1.5 text-center">{item.grade?.label ?? "Belum ada catatan"}</td>
+                  </tr>
+                );
+              }),
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Kehadiran & Catatan */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-xs print-section print-avoid-break">
-        <AttendanceTable attendance={data.attendance} />
-        <div className="md:col-span-2 border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">
+      {/* Catatan */}
+      <div className="mb-4 text-xs print-section print-avoid-break">
+        <div className="border border-slate-300 dark:border-slate-700 print:border-black rounded-md overflow-hidden flex flex-col">
           <div className="bg-slate-100 dark:bg-slate-800 print:bg-slate-200 px-3 py-1.5 font-bold uppercase border-b border-slate-300 dark:border-slate-700 print:border-black text-xs">
             Catatan Musyrif Asrama
           </div>

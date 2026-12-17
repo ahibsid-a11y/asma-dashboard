@@ -22,3 +22,7 @@
 - [x] Sesuaikan judul, tahun ajaran, kolom, Kokurikuler, logo kiri Pondok dan panduan cetak tanpa header/footer.
 - [x] Tampilkan tertinggi/terendah dari isi TP; bila belum dinilai tampilkan keterangan belum tersedia; pertahankan tanggal tanda tangan dan semua data.
 - [x] Uji rapor akun peminta, PDF F4 dua halaman per rapor dan unduhan Word; 12 tes lulus. Hasil PDF diperiksa visual; tampilan dalam Microsoft Word belum diuji.
+# Rapor Kesantrian dan Input Mutaba'ah
+- [x] Input Mutaba'ah per santri per bulan, centang/hapus semua, ekspor dan impor Excel, tanpa menghapus centang atau keterangan lama. Diuji di bulan kosong (Januari 2025) dengan akun peminta: simpan setelah muat ulang, centang/hapus per tanggal, keterangan bertahan saat centang dilepas, ekspor 10 lembar dan impor satu perubahan; data uji dihapus. Akun musyrif dan berkas di Microsoft Excel belum diuji.
+- [x] Rapor Kesantrian: tanpa jumlah hari dan persen, huruf A–D, Ibadah diringkas (Puasa Sunnah belum ditampilkan), kategori lain tetap satu baris, tanpa Ketidakhadiran, satu halaman. PDF satu halaman dengan footer nama/kelas/tahun ajaran dan 1 dari 1 diperiksa; Word belum diperiksa. Catatan Musyrif masih teks contoh yang sama untuk semua santri.
+- [x] Periode Penilaian tidak dicantumkan (keputusan pengguna).

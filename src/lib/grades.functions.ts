@@ -4,6 +4,7 @@ import { selectAssignedSubjects, selectDinasReportSubjects } from "./grades-subj
 import { resolveReportSignatures } from "./report-signatures";
 import { officialReportAttendance } from "./report-attendance";
 import { pondokRankingSchema } from "./pondok-ranking";
+import { buildKesantrianReport } from "./kesantrian-report";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMemberAdmin } from "@/lib/roles";
@@ -1536,57 +1537,18 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
       if (recData) records = recData;
     } catch {}
 
-    // 5. Count days with any records
-    const uniqueDates = new Set(records.map((r) => r.date));
-    const totalDays = uniqueDates.size || 1;
+    // 5. Hari yang memiliki catatan (0 = belum ada data, tidak diberi nilai karangan)
+    const totalDays = new Set(records.map((r) => r.date)).size;
 
-    // 6. Build category summary
-    const categoryMap = new Map<string, { total: number; completed: number; activities: string[] }>();
-
-    for (const act of activities) {
-      if (!categoryMap.has(act.category)) {
-        categoryMap.set(act.category, { total: 0, completed: 0, activities: [] });
-      }
-      const cat = categoryMap.get(act.category)!;
-      cat.activities.push(act.title);
-
-      // Count how many days this activity was completed
-      const actRecords = records.filter((r) => r.activity_id === act.id && r.status);
-      cat.total += totalDays;
-      cat.completed += actRecords.length;
+    // 6. Jumlah hari terlaksana per kegiatan, lalu diringkas menjadi huruf tanpa persentase
+    const completedByActivity: Record<string, number> = {};
+    for (const r of records) {
+      if (r.status) completedByActivity[r.activity_id] = (completedByActivity[r.activity_id] ?? 0) + 1;
     }
-
-    const categorySummary = Array.from(categoryMap.entries()).map(([category, stats]) => {
-      const percentage = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
-      let grade: string;
-      let label: string;
-      if (percentage >= 90) { grade = "A"; label = "Sangat Baik"; }
-      else if (percentage >= 80) { grade = "B"; label = "Baik"; }
-      else if (percentage >= 70) { grade = "C"; label = "Cukup"; }
-      else if (percentage >= 60) { grade = "D"; label = "Kurang"; }
-      else { grade = "E"; label = "Sangat Kurang"; }
-
-      return {
-        category,
-        activities: stats.activities,
-        totalExpected: stats.total,
-        totalCompleted: stats.completed,
-        percentage,
-        grade,
-        label,
-      };
-    });
-
-    // 7. Overall mutabaah score
-    const totalExpected = categorySummary.reduce((s, c) => s + c.totalExpected, 0);
-    const totalCompleted = categorySummary.reduce((s, c) => s + c.totalCompleted, 0);
-    const overallPercentage = totalExpected > 0 ? Math.round((totalCompleted / totalExpected) * 100) : 0;
+    const kesantrian = buildKesantrianReport(activities, completedByActivity, totalDays);
 
     // 8. Signatures (also verifies caller authorization for this student's report)
     const signatures = await resolveReportSignatures(supabase, data.student_id);
-
-    // 9. Kehadiran
-    const { attendance } = await resolveReportSummary(supabase, data.student_id, data.semester, data.academic_year);
 
     // 10. Musyrif info from dorm (only name & NIY after authorization above)
     let musyrifName = "Musyrif Asrama";
@@ -1638,11 +1600,9 @@ export const getReportCardKesantrian = createServerFn({ method: "POST" })
         logo: "/logo-alhanif.png",
       },
       mutabaah: {
-        totalDays,
-        categorySummary,
-        overallPercentage,
+        groups: kesantrian.groups,
+        overall: kesantrian.overall,
       },
-      attendance,
       musyrif: {
         name: musyrifName,
         niy: musyrifNiy,

@@ -125,6 +125,71 @@ async function ensureActivities(supabaseAdmin: any): Promise<MutabaahActivity[]>
   }));
 }
 
+type MutabaahCellWrite = {
+  student_id: string;
+  activity_id: string;
+  date: string;
+  status?: boolean;
+  notes?: string | null;
+};
+
+/** Musyrif hanya boleh mengisi santri di kamar binaannya */
+async function assertStudentsInScope(
+  supabaseAdmin: any,
+  ids: string[],
+  isMusyrif: boolean,
+  assignedDorms: string[],
+) {
+  if (!isMusyrif || assignedDorms.length === 0) return;
+  const studentIds = [...new Set(ids)];
+  const { data: checkedStudents } = await supabaseAdmin.from("profiles").select("id,dorm").in("id", studentIds);
+  const invalid =
+    (checkedStudents ?? []).length !== studentIds.length ||
+    (checkedStudents ?? []).some((s: any) => !s.dorm || !assignedDorms.includes(s.dorm));
+  if (invalid) {
+    throw new Error("Anda hanya dapat mengisi mutaba'ah untuk santri di kamar binaan Anda");
+  }
+}
+
+/**
+ * Upsert per kelompok kolom: baris yang hanya membawa centang tidak menyentuh keterangan,
+ * dan baris yang hanya membawa keterangan tidak menyentuh centang.
+ */
+async function upsertMutabaahCells(supabaseAdmin: any, userId: string, cells: MutabaahCellWrite[]) {
+  const now = new Date().toISOString();
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const c of cells) {
+    const hasStatus = c.status !== undefined;
+    const hasNotes = c.notes !== undefined;
+    if (!hasStatus && !hasNotes) continue;
+    const row: Record<string, unknown> = {
+      student_id: c.student_id,
+      activity_id: c.activity_id,
+      date: c.date,
+      recorded_by: userId,
+      updated_at: now,
+    };
+    if (hasStatus) row["status"] = c.status;
+    if (hasNotes) row["notes"] = c.notes ?? null;
+    const key = `${hasStatus ? "s" : ""}${hasNotes ? "n" : ""}`;
+    const list = groups.get(key) ?? [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  let count = 0;
+  for (const rows of groups.values()) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500);
+      const { error } = await supabaseAdmin
+        .from("mutabaah_records")
+        .upsert(chunk, { onConflict: "student_id,activity_id,date" });
+      if (error) throw new Error(error.message);
+      count += chunk.length;
+    }
+  }
+  return count;
+}
+
 /** 1. Ambil daftar kegiatan mutaba'ah */
 export const getMutabaahActivities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -341,37 +406,175 @@ export const saveMutabaahChecklist = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStudentsInScope(
+      supabaseAdmin,
+      data.updates.map((u) => u.student_id),
+      isMusyrif,
+      assignedDorms,
+    );
 
-    // Jika musyrif, pastikan santri yang di-update berada di asrama musyrif tersebut
-    if (isMusyrif && assignedDorms.length > 0) {
-      const studentIds = [...new Set(data.updates.map((u) => u.student_id))];
-      const { data: checkedStudents } = await supabaseAdmin
-        .from("profiles")
-        .select("id,dorm")
-        .in("id", studentIds);
+    const count = await upsertMutabaahCells(
+      supabaseAdmin,
+      ctx.userId,
+      data.updates.map((u) => ({
+        student_id: u.student_id,
+        activity_id: u.activity_id,
+        date: data.date,
+        status: u.status,
+        // Keterangan hanya ikut disimpan bila memang dikirim, agar centang tidak menghapus keterangan lama.
+        ...(u.notes !== undefined ? { notes: u.notes } : {}),
+      })),
+    );
+    return { ok: true, count };
+  });
 
-      const invalid = (checkedStudents ?? []).some((s: any) => !s.dorm || !assignedDorms.includes(s.dorm));
-      if (invalid) {
-        throw new Error("Anda hanya dapat mengisi mutaba'ah untuk santri di kamar binaan Anda");
+/** 4b. Lembar bulanan satu asrama: santri, kegiatan aktif, dan seluruh centang/keterangan bulan itu */
+export const getMutabaahMonth = createServerFn({ method: "GET" })
+  .validator((data: unknown) =>
+    z
+      .object({
+        month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Format bulan harus YYYY-MM"),
+        dorm: z.string().optional(),
+      })
+      .parse(data),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const ctx = context as Ctx;
+    const { me, canManage, isMusyrif, assignedDorms } = await getCurrentUserContext(ctx);
+    if (!canManage && !isMusyrif) {
+      throw new Error("Anda tidak memiliki wewenang untuk mengisi mutaba'ah");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: dormRows } = await supabaseAdmin
+      .from("dorms")
+      .select("name")
+      .order("name", { ascending: true });
+    const availableDorms = (dormRows ?? []).map((d: any) => d.name as string);
+
+    let selectedDorm: string | null = data.dorm || null;
+    if (isMusyrif) {
+      if (assignedDorms.length > 0) {
+        if (!selectedDorm || !assignedDorms.includes(selectedDorm)) selectedDorm = assignedDorms[0] ?? null;
+      } else if (me.dorm) {
+        selectedDorm = me.dorm;
+      }
+    } else if (!selectedDorm && availableDorms.length > 0) {
+      selectedDorm = availableDorms[0] ?? null;
+    }
+
+    let studentQuery = supabaseAdmin
+      .from("profiles")
+      .select("id,name,display_name,nis_nip,dorm,class")
+      .eq("account_type", "santri")
+      .eq("status", "Aktif")
+      .order("name", { ascending: true })
+      .order("id", { ascending: true });
+    if (selectedDorm) studentQuery = studentQuery.eq("dorm", selectedDorm);
+    const { data: students, error: studentError } = await studentQuery;
+    if (studentError) throw new Error(studentError.message);
+
+    const activities = (await ensureActivities(supabaseAdmin))
+      .filter((a) => a.is_active)
+      .sort((a, b) => a.order_index - b.order_index);
+
+    const [year, monthNum] = data.month.split("-").map(Number) as [number, number];
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+    const startDate = `${data.month}-01`;
+    const endDate = `${data.month}-${String(daysInMonth).padStart(2, "0")}`;
+
+    // Kunci: studentId|activityId|tanggal(1-31). Hanya baris yang dicentang atau berketerangan.
+    const cells: Record<string, { s: boolean; n: string | null }> = {};
+    const studentIds = (students ?? []).map((s: any) => s.id as string);
+    if (studentIds.length > 0) {
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data: page, error } = await (supabaseAdmin as any)
+          .from("mutabaah_records")
+          .select("id,student_id,activity_id,date,status,notes")
+          .in("student_id", studentIds)
+          .gte("date", startDate)
+          .lte("date", endDate)
+          .or("status.eq.true,notes.not.is.null")
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        for (const r of page ?? []) {
+          if (!r.status && !r.notes) continue;
+          const day = Number(String(r.date).slice(8, 10));
+          cells[`${r.student_id}|${r.activity_id}|${day}`] = { s: Boolean(r.status), n: r.notes || null };
+        }
+        if (!page || page.length < pageSize) break;
       }
     }
 
-    const rows = data.updates.map((u) => ({
-      student_id: u.student_id,
-      activity_id: u.activity_id,
-      date: data.date,
-      status: u.status,
-      notes: u.notes ?? null,
-      recorded_by: ctx.userId,
-      updated_at: new Date().toISOString(),
-    }));
+    const dormOptions = isMusyrif && assignedDorms.length > 0 ? assignedDorms : availableDorms;
+    return {
+      month: data.month,
+      daysInMonth,
+      selectedDorm,
+      availableDorms: dormOptions,
+      canChangeDorm: canManage || (isMusyrif && assignedDorms.length > 1),
+      students: (students ?? []) as {
+        id: string;
+        name: string;
+        display_name: string | null;
+        nis_nip: string | null;
+        dorm: string | null;
+        class: string | null;
+      }[],
+      activities,
+      cells,
+    };
+  });
 
-    const { error } = await (supabaseAdmin as any).from("mutabaah_records").upsert(rows, {
-      onConflict: "student_id,activity_id,date",
-    });
-
-    if (error) throw new Error(error.message);
-    return { ok: true, count: rows.length };
+/** 4c. Simpan centang/keterangan lintas tanggal; hanya kolom yang dikirim yang berubah */
+export const saveMutabaahCells = createServerFn({ method: "POST" })
+  .validator((data: unknown) =>
+    z
+      .object({
+        updates: z
+          .array(
+            z.object({
+              student_id: z.string().uuid(),
+              activity_id: z.string().min(1),
+              date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+              status: z.boolean().optional(),
+              notes: z.string().trim().max(200).nullable().optional(),
+            }),
+          )
+          .min(1)
+          .max(1000),
+      })
+      .parse(data),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const ctx = context as Ctx;
+    const { canManage, isMusyrif, assignedDorms } = await getCurrentUserContext(ctx);
+    if (!canManage && !isMusyrif) {
+      throw new Error("Anda tidak memiliki wewenang untuk mengisi mutaba'ah");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertStudentsInScope(
+      supabaseAdmin,
+      data.updates.map((u) => u.student_id),
+      isMusyrif,
+      assignedDorms,
+    );
+    const count = await upsertMutabaahCells(
+      supabaseAdmin,
+      ctx.userId,
+      data.updates.map((u) => ({
+        student_id: u.student_id,
+        activity_id: u.activity_id,
+        date: u.date,
+        ...(u.status !== undefined ? { status: u.status } : {}),
+        ...(u.notes !== undefined ? { notes: u.notes || null } : {}),
+      })),
+    );
+    return { ok: true, count };
   });
 
 /** 5. Mengambil data rekap dan analitik (Harian, Pekanan, Bulanan) */
