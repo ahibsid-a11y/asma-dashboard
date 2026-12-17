@@ -32,12 +32,14 @@ const IBADAH_ORDER = ["Solat Wajib", "Solat Sunnah", "Puasa Sunnah", "Zikir Pagi
 /** Kelompok ringkas untuk kegiatan berkategori Ibadah. */
 export function ibadahGroupOf(title: string): string {
   const t = title.toLowerCase();
+  // Kedatangan ke masjid bukan pelaksanaan salat, meskipun judul menyebut waktunya.
+  if (/hadir|kehadiran|datang|kedatangan|sebelum|sblm/.test(t)) return "Ibadah Lainnya";
   if (/zikir|dzikir/.test(t)) return "Zikir Pagi dan Petang";
   if (/puasa|shaum|saum/.test(t)) return "Puasa Sunnah";
   if (/sunah|sunnah|salat malam|solat malam|shalat malam|sholat malam|qiyam|tahajud|witir|dhuha|duha|qobliyah|ba'diyah|rawatib/.test(t)) {
     return "Solat Sunnah";
   }
-  if (/salat|solat|shalat|sholat|masjid|azan|adzan|jama'ah|jamaah/.test(t)) return "Solat Wajib";
+  if (/\b(salat|solat|shalat|sholat)\b/.test(t) && /\b(subuh|shubuh|zuhur|dzuhur|dhuhur|duhur|asar|ashar|asr|maghrib|magrib|isya|isya')\b/.test(t)) return "Solat Wajib";
   return "Ibadah Lainnya";
 }
 

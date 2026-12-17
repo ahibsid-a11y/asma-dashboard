@@ -15,11 +15,33 @@ describe("Rapor Kesantrian", () => {
 
   it("kegiatan ibadah diringkas ke kelompoknya", () => {
     assert.equal(ibadahGroupOf("Salat subuh berjama'ah"), "Solat Wajib");
-    assert.equal(ibadahGroupOf("Hadir di masjid sblm azan asar"), "Solat Wajib");
+    assert.equal(ibadahGroupOf("Hadir di masjid sblm azan asar"), "Ibadah Lainnya");
     assert.equal(ibadahGroupOf("Salat malam"), "Solat Sunnah");
     assert.equal(ibadahGroupOf("Salat sunah ba'diyah isya"), "Solat Sunnah");
     assert.equal(ibadahGroupOf("Zikir sore"), "Zikir Pagi dan Petang");
     assert.equal(ibadahGroupOf("Puasa Senin Kamis"), "Puasa Sunnah");
+  });
+
+  it("Solat Wajib hanya lima waktu, kedatangan ke masjid tidak mengubah nilainya", () => {
+    const prayers = ["Subuh", "Zuhur", "Asar", "Maghrib", "Isya"].map((time) => ({
+      id: time, title: `Salat ${time} berjama'ah`, category: "Ibadah",
+    }));
+    for (const prayer of prayers) assert.equal(ibadahGroupOf(prayer.title), "Solat Wajib");
+    const arrivals = [
+      "Hadir di masjid sblm azan asar",
+      "Hadir dimasjid sblm azan maghrib",
+      "Kehadiran sebelum salat subuh",
+    ].map((title, i) => ({ id: `arrival-${i}`, title, category: "Ibadah" }));
+    for (const arrival of arrivals) assert.notEqual(ibadahGroupOf(arrival.title), "Solat Wajib");
+    assert.notEqual(ibadahGroupOf("Hadir berjamaah di masjid"), "Solat Wajib");
+    assert.notEqual(ibadahGroupOf("Salat Jumat"), "Solat Wajib");
+    const completed = Object.fromEntries(prayers.map((p) => [p.id, 10]));
+    const assessed = { ...completed, ...Object.fromEntries(arrivals.map((a) => [a.id, 10])) };
+    const report = buildKesantrianReport([...prayers, ...arrivals], completed, assessed);
+    const wajib = report.groups.flatMap((group) => group.items).find((item) => item.name === "Solat Wajib");
+    assert.deepEqual(wajib?.grade, { grade: "A", label: "Sangat Baik" });
+    const baseline = buildKesantrianReport(prayers, completed, completed);
+    assert.deepEqual(wajib?.grade, baseline.groups[0]!.items[0]!.grade);
   });
 
   it("Ibadah tanpa Puasa Sunnah hanya tiga baris; kategori lain tetap satu baris", () => {
